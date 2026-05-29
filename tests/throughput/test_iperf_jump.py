@@ -21,6 +21,7 @@ def test_iperf_jump_to_target(jump, target_name, host, iperf_server_target):
         server_ip=host,
         client_ip=jump.endpoint,
         client_user="root",
+        client_on_remote=False
     )
     iperf_summary[f"jump -> {target_name}"] = results
 

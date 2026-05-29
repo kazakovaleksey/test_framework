@@ -69,13 +69,20 @@ def stop_iperf_server(jump, server_ip: str, server_user: str,
 def run_single(jump, protocol: str, reverse: bool,
                server_ip: str, client_ip: str,
                client_user: str,
-               duration: int = TEST_DURATION) -> dict:
+               duration: int = TEST_DURATION,
+               client_on_remote: bool = False) -> dict:
     """
     Выполняет один iperf3-прогон.
-    Клиент запускается локально на jump.
+
+    client_on_remote=False: клиент на jump (для jump -> target)
+    client_on_remote=True: клиент на client_ip через SSH (для lte1 -> nvme1)
     """
 
-    cmd = f"iperf3 -c {server_ip}  -t {duration} -J -i 0"
+    if client_on_remote:
+        cmd = f"ssh {client_user}@{client_ip} 'iperf3 -c {server_ip} -t {duration} -J -i 0'"
+    else:
+        cmd = f"iperf3 -c {server_ip} -t {duration} -J -i 0"
+
     if protocol == "UDP":
         cmd += " -u -b 1G"
     if reverse:
@@ -116,9 +123,10 @@ def run_single(jump, protocol: str, reverse: bool,
 
 def run_all(jump, server_ip: str, client_ip: str,
             client_user: str,
-            duration: int = TEST_DURATION) -> list[dict]:
+            duration: int = TEST_DURATION,
+            client_on_remote: bool = False) -> list[dict]:
     return [
-        run_single(jump, protocol, reverse, server_ip, client_ip, duration)
+        run_single(jump, protocol, reverse, server_ip, client_ip, client_user, duration, client_on_remote)
         for protocol, reverse, _ in TEST_MATRIX
     ]
 

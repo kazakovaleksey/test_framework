@@ -28,7 +28,7 @@ _CSS = """
 
 def _row(r: dict, pair_label: str | None = None) -> str:
     """Одна строка таблицы. pair_label — для сводной таблицы."""
-    direction = "&larr;" if r.get("reverse") else "&rarr;"
+    direction = "клиент &rarr; сервер" if not r.get("reverse") else "сервер &rarr; клиент"
     bitrate   = f"{r['bitrate_mbps']:.2f}" if "bitrate_mbps" in r else "&mdash;"
     jitter    = f"{r['jitter_ms']:.3f}"    if "jitter_ms"    in r else "&mdash;"
     loss      = f"{r['loss_percent']:.3f}" if "loss_percent"  in r else "&mdash;"
@@ -85,7 +85,7 @@ def build_pair_html(results: list[dict], server_name: str, client_name: str) -> 
         "<th>Потери, %</th><th>Retr</th><th>Статус</th>"
     )
     rows = "".join(_row(r) for r in results)
-    return _wrap_html(f"{server_name} &rarr; {client_name}", head, rows)
+    return _wrap_html(f"сервер: {server_name} | клиент: {client_name}", head, rows)
 
 
 def build_summary_html(store: dict[str, list[dict]]) -> str:
