@@ -55,6 +55,8 @@ def test_iperf_between_hosts(jump, server_name, client_name,
         results = run_all(
             jump,
             server_ip=server_ip,
+            server_name=server_name,
+            client_name=client_name,
             client_ip=client_ip,
             client_user=client_user,
             client_on_remote=True
