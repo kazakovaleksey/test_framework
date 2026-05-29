@@ -2,7 +2,7 @@
 import pytest
 
 from utils.config_loader import load_config, ssh_targets
-from utils.iperf_runner import start_iperf_server, stop_iperf_server
+from utils.iperf.iperf_runner import start_iperf_server, stop_iperf_server
 from utils.logger import logger
 
 

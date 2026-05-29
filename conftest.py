@@ -4,5 +4,6 @@ pytest_plugins = [
     "fixtures.jump",
     "fixtures.ssh",
     "fixtures.interfaces",
-    "fixtures.iperf"
+    "fixtures.iperf",
+    "fixtures.nvme"
 ]

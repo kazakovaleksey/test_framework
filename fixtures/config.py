@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from utils.config_loader import load_config, get_all_targets, collect_ping_params
+from utils.config_loader import load_config, get_all_targets
 
 
 @pytest.fixture(scope="session")
@@ -59,8 +59,8 @@ def pytest_sessionstart(session):
 def pytest_sessionfinish(session, exitstatus):
     device_id = session.config.getoption("--device-id")
 
-    from utils.iperf_state import iperf_summary
-    from utils.iperf_report import build_summary_html
+    from utils.iperf.iperf_state import iperf_summary
+    from utils.iperf.iperf_report import build_summary_html
     from utils.logger import logger
 
     if not iperf_summary:

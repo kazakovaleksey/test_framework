@@ -1,10 +1,10 @@
 import allure
 
-from utils.iperf_runner import run_all
-from utils.iperf_checks import annotate, assert_all_passed
-from utils.iperf_report import attach_pair
+from utils.iperf.iperf_runner import run_all
+from utils.iperf.iperf_checks import annotate, assert_all_passed
+from utils.iperf.iperf_report import attach_pair
 from utils.logger import logger
-from utils.iperf_state import iperf_summary
+from utils.iperf.iperf_state import iperf_summary
 
 
 @allure.feature("Iperf throughput")
