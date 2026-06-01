@@ -1,7 +1,8 @@
 import allure
 import pytest
 
-from utils.config_loader import collect_ping_params, load_config
+from utils.config_loader import load_config
+from utils.test_params import collect_ping_params
 from utils.logger import logger
 
 

@@ -2,7 +2,7 @@ import allure
 import pytest
 from paramiko.ssh_exception import SSHException
 
-from utils.config_loader import load_interfaces
+from utils.targets import load_interfaces
 from utils.error_handling import (
     classify_interface_error,
     fail_interface_error,

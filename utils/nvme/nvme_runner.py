@@ -51,7 +51,8 @@ def check_nvme_available(jump, target_name: str, host: str) -> bool:
 
     if code != 0:
         logger.warning(f"NVMe не смонтирован явно на {target_name}, пробуем /tmp")
-        mount_point = "/tmp"
+        parts = mount_out.split();
+        mount_point = parts[5] if len(parts) > 5 else "/tmp"
     else:
         mount_point = mount_out.split()[5]
 

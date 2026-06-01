@@ -1,7 +1,8 @@
 # fixtures/iperf.py
 import pytest
 
-from utils.config_loader import load_config, ssh_targets
+from utils.config_loader import load_config
+from utils.targets import ssh_targets
 from utils.iperf.iperf_runner import start_iperf_server, stop_iperf_server
 from utils.logger import logger
 
@@ -14,10 +15,7 @@ def _get_summary(session) -> dict:
     return session.stash[IPERF_SUMMARY_KEY]
 
 
-@pytest.fixture()
-def summary_fixture(request):
-    """Возвращает словарь сводки из session stash."""
-    return _get_summary(request.session)
+
     return request.session.stash[IPERF_SUMMARY_KEY]
 # ==================== Jump -> Target ====================
 

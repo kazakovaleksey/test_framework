@@ -1,7 +1,6 @@
 import pytest
 
-from utils.config_loader import load_interfaces
-
+from utils.targets import load_interfaces
 # Для тестов, которым нужен interface через фикстуру (не через parametrize в файле)
 INTERFACES = load_interfaces()
 

@@ -1,7 +1,7 @@
 # verify_host_key: true  — включить проверку host key на таргетах (по умолчанию false)
 ssh:
   jump:
-    host: 10.109.0.67
+    host: 10.109.0.243
     port: 22
     user: user
     pass:

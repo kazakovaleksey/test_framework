@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from utils.config_loader import load_config, get_all_targets
-
+from utils.config_loader import load_config
+from utils.targets import get_all_targets
 
 @pytest.fixture(scope="session")
 def config() -> dict:

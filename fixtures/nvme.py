@@ -1,6 +1,7 @@
 # fixtures/nvme.py
 import pytest
-from utils.config_loader import load_config, ssh_targets
+from utils.config_loader import load_config
+from utils.targets import ssh_targets
 
 def _is_nvme_host(name: str) -> bool:
     """Проверяет, что имя хоста содержит 'nvme'."""
