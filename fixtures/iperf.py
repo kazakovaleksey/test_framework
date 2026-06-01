@@ -1,4 +1,4 @@
-# fixtures/iperf.py
+# fixtures/iperf_summary.py
 import pytest
 
 from utils.config_loader import load_config
@@ -15,8 +15,10 @@ def _get_summary(session) -> dict:
     return session.stash[IPERF_SUMMARY_KEY]
 
 
-
-    return request.session.stash[IPERF_SUMMARY_KEY]
+@pytest.fixture()
+def iperf_summary(request) -> dict:
+    """Сводный словарь результатов iperf3 для текущей сессии."""
+    return _get_summary(request.session)
 # ==================== Jump -> Target ====================
 
 
