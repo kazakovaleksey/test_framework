@@ -1,4 +1,4 @@
-# fixtures/iperf_summary.py
+# fixtures/iperf.py
 import pytest
 
 from utils.config_loader import load_config

@@ -4,13 +4,12 @@ from utils.iperf.iperf_runner import run_all
 from utils.iperf.iperf_checks import annotate, assert_all_passed
 from utils.iperf.iperf_report import attach_pair
 from utils.logger import logger
-from utils.iperf.iperf_state import iperf_summary
-
 
 @allure.feature("Iperf throughput")
 @allure.story("Iperf3: jump -> таргет")
 @allure.title("Пропускная способность: jump <-> {target_name}")
-def test_iperf_jump_to_target(jump, target_name, host, iperf_server_target):
+def test_iperf_jump_to_target(jump, target_name, host,
+                              iperf_server_target, iperf_summary):
     """Проверяет пропускную способность между jump-хостом и таргетом."""
 
     logger.info(f"[{target_name}] iperf3 {jump.endpoint} <-> {host}")

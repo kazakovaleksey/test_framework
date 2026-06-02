@@ -6,8 +6,6 @@ from utils.logger import logger
 from utils.nvme.nvme_runner import check_nvme_available, run_dd_write_test
 from utils.nvme.nvme_checks import annotate, assert_all_passed
 from utils.nvme.nvme_report import attach_nvme_pair
-from utils.nvme.nvme_state import nvme_summary
-
 
 NVME_CASES = [
     ("1M", 10,    "10M/s", 3, "zero"),
@@ -29,7 +27,8 @@ NVME_CASES = [
 )
 def test_nvme_write_speed(
     jump, nvme_target_name, nvme_host,
-    block, count, expected_speed, repeat, data_pattern
+    block, count, expected_speed, repeat, data_pattern,
+    nvme_summary,
 ):
     total_size_mb = (int(block[:-1]) * {"K": 1/1024, "M": 1, "G": 1024}.get(block[-1].upper(), 1)) * count
 

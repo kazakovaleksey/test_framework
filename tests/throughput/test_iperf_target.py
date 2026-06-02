@@ -5,7 +5,6 @@ from utils.iperf.iperf_runner import run_all
 from utils.iperf.iperf_checks import annotate, assert_all_passed
 from utils.iperf.iperf_report import attach_pair
 from utils.logger import logger
-from utils.iperf.iperf_state import iperf_summary
 
 
 def _check_connectivity(jump,
@@ -30,7 +29,7 @@ def _check_connectivity(jump,
 @allure.story("Iperf3 Tests")
 @allure.title("Пропускная способность: {server_name} <-> {client_name}")
 def test_iperf_between_hosts(jump, server_name, client_name,
-                             iperf_hosts, iperf_server):
+                             iperf_hosts, iperf_server, iperf_summary):
     """
     Запускает матрицу iperf3-тестов (TCP/UDP x прямой/обратный)
     между двумя хостами через jump.
