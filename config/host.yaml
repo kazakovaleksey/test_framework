@@ -11,6 +11,7 @@ ssh:
     port: 22
     user: root
     pass:
+    expected_cpu: 8
     interfaces:
       - name: LTE_link1
         ifname: eth0
@@ -60,6 +61,7 @@ ssh:
     port: 22
     user: root
     pass:
+    expected_cpu: 8
     interfaces:
       - name: LTE_link3
         ifname: eth0
@@ -70,6 +72,7 @@ ssh:
     port: 22
     user: root
     pass:
+    expected_cpu: 8
     interfaces:
       - name: loopback
         ifname: lo

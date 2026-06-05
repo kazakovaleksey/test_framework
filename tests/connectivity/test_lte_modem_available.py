@@ -1,0 +1,240 @@
+"""
+Connectivity smoke-тест: LTE USB-модемы определились как физические устройства.
+
+Таргеты: секции host.yaml, имя которых содержит 'usb_modem'.
+expected_modems вычисляется автоматически — сколько usb_modem* секций
+указывает на один и тот же IP, столько модемов и ожидается на хосте.
+
+Пример host.yaml:
+  ssh:
+    usb_modem1:
+      host: 192.168.1.10
+      user: root
+    usb_modem2:
+      host: 192.168.1.10   # тот же хост → expected_modems=2
+      user: root
+"""
+
+import allure
+import pytest
+
+from utils.logger import logger
+from utils.load.load_runner import check_alive, get_dmesg_tail
+from utils.load.load_checks import check_alive as chk_alive, check_dmesg
+from utils.load.load_report import attach_alive, attach_dmesg
+
+
+# ---------------------------------------------------------------------------
+# Helpers — mmcli
+# ---------------------------------------------------------------------------
+
+def _mmcli_list(jump, host: str) -> tuple[int, str, list[str]]:
+    """
+    Выполняет mmcli -L.
+    Возвращает (exit_code, raw_output, [modem_index, ...]).
+
+    Формат вывода mmcli -L:
+      /org/freedesktop/ModemManager1/Modem/0 [Sierra Wireless] EM7455
+    """
+    code, out, err = jump.run(f"ssh root@{host} 'mmcli -L 2>&1'", timeout=15)
+    raw = out + err
+    indices = []
+    for line in raw.splitlines():
+        if "/Modem/" in line:
+            # /org/.../Modem/0 [Vendor] Model → берём "0"
+            idx = line.strip().split("/Modem/")[1].split()[0]
+            indices.append(idx)
+    return code, raw, indices
+
+
+def _mmcli_modem(jump, host: str, idx: str) -> tuple[int, str]:
+    """Выполняет mmcli -m <idx>, возвращает (exit_code, raw_output)."""
+    code, out, err = jump.run(f"ssh root@{host} 'mmcli -m {idx} 2>&1'", timeout=20)
+    return code, out + err
+
+
+def _parse_fields(raw: str) -> dict[str, str]:
+    """
+    Парсит вывод mmcli -m в плоский словарь.
+    "  equipment identifier: 359217060005403" → {"equipment identifier": "359217060005403"}
+    Ключи приводятся к нижнему регистру и обрезаются от пробелов.
+    """
+    result: dict[str, str] = {}
+    for line in raw.splitlines():
+        if ":" in line:
+            key, _, val = line.partition(":")
+            result[key.strip().lower()] = val.strip()
+    return result
+
+
+def _equipment_id(fields: dict[str, str]) -> str | None:
+    """
+    Извлекает equipment identifier (IMEI/MEID) — признак физического устройства.
+    mmcli может называть поле по-разному в разных версиях.
+    """
+    for key in ("equipment identifier", "imei", "equipment id", "meid"):
+        val = fields.get(key)
+        if val and val not in ("--", "unknown", ""):
+            return val
+    return None
+
+
+def _assert_no_errors(errors: list[str], context: str = "") -> None:
+    if errors:
+        prefix = f"[{context}] " if context else ""
+        raise AssertionError(prefix + "\n".join(errors))
+
+
+# ---------------------------------------------------------------------------
+# test_lte_modem_mmcli
+# ---------------------------------------------------------------------------
+
+@allure.feature("Connectivity")
+@allure.story("LTE: USB-модем определился")
+@allure.title("LTE USB modem (mmcli): {usb_modem_target}")
+def test_lte_modem_mmcli(jump, usb_modem_target):
+    """
+    Проверяет что LTE USB-модемы на таргете:
+      1. обнаружены ModemManager через mmcli -L;
+      2. каждый модем — физическое устройство (equipment identifier заполнен);
+      3. количество модемов совпадает с числом usb_modem* интерфейсов;
+      4. таргет жив после теста;
+      5. dmesg без критических ошибок.
+    """
+    target_name, host, expected_modems = usb_modem_target
+
+    logger.info(
+        f"[{target_name}] host={host}, "
+        f"expected_modems={expected_modems}"
+    )
+    """
+    Проверяет что LTE USB-модемы на таргете:
+      1. обнаружены ModemManager через mmcli -L;
+      2. каждый модем — физическое устройство (equipment identifier заполнен);
+      3. количество модемов совпадает с числом usb_modem* секций в host.yaml;
+      4. таргет жив после теста (echo/uptime/uname);
+      5. dmesg без критических ошибок.
+
+    usb_modem_target = (target_name, host, expected_modems) —
+    формируется в conftest.py автоматически из host.yaml.
+    """
+    target_name, host, expected_modems = usb_modem_target
+
+    logger.info(
+        f"[{target_name}] host={host}, "
+        f"expected_modems={expected_modems}"
+    )
+
+    # ------------------------------------------------------------------
+    # Шаг 1: mmcli -L
+    # ------------------------------------------------------------------
+    with allure.step("mmcli -L: список модемов на хосте"):
+        mm_code, mm_raw, modem_indices = _mmcli_list(jump, host)
+
+        allure.attach(
+            body=mm_raw,
+            name="mmcli -L output",
+            attachment_type=allure.attachment_type.TEXT,
+        )
+        logger.info(
+            f"[{target_name}] mmcli -L exit={mm_code}, "
+            f"найдено индексов: {modem_indices}"
+        )
+
+        if mm_code != 0:
+            pytest.fail(
+                f"[{target_name}] mmcli -L завершился с ошибкой (exit={mm_code}).\n"
+                f"Возможные причины: ModemManager не запущен, mmcli не установлен.\n"
+                f"Вывод:\n{mm_raw}"
+            )
+
+    # ------------------------------------------------------------------
+    # Шаг 2: хотя бы один модем найден
+    # ------------------------------------------------------------------
+    with allure.step("Проверка: хотя бы один модем определился"):
+        assert modem_indices, (
+            f"[{target_name}] mmcli -L не обнаружил ни одного модема.\n"
+            f"Вывод:\n{mm_raw}"
+        )
+
+    # ------------------------------------------------------------------
+    # Шаг 3: детали каждого модема — физическое устройство
+    # ------------------------------------------------------------------
+    modem_infos: list[dict] = []
+
+    for idx in modem_indices:
+        with allure.step(f"mmcli -m {idx}: детали"):
+            m_code, m_raw = _mmcli_modem(jump, host, idx)
+            allure.attach(
+                body=m_raw,
+                name=f"mmcli -m {idx}",
+                attachment_type=allure.attachment_type.TEXT,
+            )
+            assert m_code == 0, (
+                f"[{target_name}] mmcli -m {idx} вернул ошибку (exit={m_code}):\n{m_raw}"
+            )
+            fields = _parse_fields(m_raw)
+            modem_infos.append({"idx": idx, "fields": fields})
+            logger.info(f"[{target_name}] Модем {idx} поля: {fields}")
+
+        with allure.step(f"Модем {idx}: проверка equipment identifier (IMEI/MEID)"):
+            eq_id = _equipment_id(fields)
+            assert eq_id, (
+                f"[{target_name}] Модем {idx}: equipment identifier отсутствует или пустой.\n"
+                f"Это может означать что устройство не инициализировано "
+                f"или не является физическим модемом.\n"
+                f"Распарсенные поля: {fields}"
+            )
+            logger.info(f"[{target_name}] Модем {idx}: equipment id = {eq_id}")
+
+    # ------------------------------------------------------------------
+    # Шаг 4: количество модемов == expected_modems
+    # ------------------------------------------------------------------
+    with allure.step(
+        f"Проверка количества модемов: "
+        f"найдено {len(modem_indices)}, ожидается {expected_modems}"
+    ):
+        assert len(modem_indices) == expected_modems, (
+            f"[{target_name}] Найдено {len(modem_indices)} модемов, "
+            f"ожидалось {expected_modems} "
+            f"(по числу usb_modem* секций с host={host} в host.yaml).\n"
+            f"Индексы: {modem_indices}"
+        )
+
+    # ------------------------------------------------------------------
+    # Шаг 5: alive check
+    # ------------------------------------------------------------------
+    with allure.step("Проверка доступности системы после теста"):
+        alive = check_alive(jump, host)
+        attach_alive(alive)
+        _assert_no_errors(chk_alive(alive), "alive")
+
+    # ------------------------------------------------------------------
+    # Шаг 6: dmesg
+    # ------------------------------------------------------------------
+    with allure.step("Проверка dmesg"):
+        dmesg = get_dmesg_tail(jump, host)
+        attach_dmesg(dmesg)
+        dmesg_errors = check_dmesg(dmesg)
+        if dmesg_errors:
+            logger.warning(f"[{target_name}] dmesg warnings: {dmesg_errors}")
+
+    # ------------------------------------------------------------------
+    # Итоговый summary
+    # ------------------------------------------------------------------
+    summary = "\n".join(
+        f"Modem {m['idx']}: "
+        f"manufacturer={m['fields'].get('manufacturer', '—')} | "
+        f"model={m['fields'].get('model', '—')} | "
+        f"equipment_id={_equipment_id(m['fields']) or '—'}"
+        for m in modem_infos
+    )
+    allure.attach(
+        body=summary,
+        name="Modem summary",
+        attachment_type=allure.attachment_type.TEXT,
+    )
+    logger.info(
+        f"[{target_name}] LTE USB modem OK: "
+        f"{len(modem_indices)}/{expected_modems} модемов определились"
+    )

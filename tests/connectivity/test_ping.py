@@ -6,12 +6,6 @@ from utils.test_params import collect_ping_params
 from utils.logger import logger
 
 
-def pytest_generate_tests(metafunc):
-    if "target_name" in metafunc.fixturenames and "host" in metafunc.fixturenames:
-        metafunc.parametrize(
-            "target_name,host",
-            collect_ping_params(load_config()),
-        )
 
 
 @allure.feature("Ping targets")
