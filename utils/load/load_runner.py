@@ -74,7 +74,6 @@ def check_tool_available(jump, host: str, tool: str) -> dict:
         "path":      out.strip() if available else None,
         "error":     None if available else (
             f"Утилита '{tool}' не найдена на {host}. "
-            f"Установите: apt install {tool} / yum install {tool}"
         ),
     }
 
@@ -204,8 +203,12 @@ def take_cpu_snapshots(jump, host: str,
             snap["usage"] = calc_usage(prev_parsed, parsed)
         snapshots.append(snap)
         prev_parsed = parsed
-        logger.info(f"  Снимок {i+1}/{count}: {snap['usage']}")
-    return snapshots
+        if snap["usage"] is None:
+            logger.info(f"  Снимок {i + 1}/{count}: baseline (точка отсчёта)")
+        else:
+            usage_str = ", ".join(f"{k}={v:.1f}%" for k, v in snap["usage"].items())
+            logger.info(f"  Снимок {i + 1}/{count}: {usage_str}")
+            return snapshots
 
 
 # ---------------------------------------------------------------------------

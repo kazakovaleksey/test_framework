@@ -21,6 +21,7 @@ _CSS = """
   .warn { color: #f9e2af; }
   .fail { color: #f38ba8; }
   .hi   { color: #89b4fa; }
+  .na   { color: #585b70; font-style: italic; }
 """
 
 
@@ -43,7 +44,7 @@ def _simple_table(headers: list[str], rows: list[list[str]]) -> str:
 
 def _usage_color(pct: float | None) -> str:
     if pct is None:
-        return "—"
+        return "<span class='na'>baseline</span>"
     cls = "ok" if pct < 30 else ("warn" if pct < 70 else "hi")
     return f"<span class='{cls}'>{pct:.1f}%</span>"
 
@@ -76,6 +77,15 @@ def attach_cpu_info(info: dict) -> None:
 # ---------------------------------------------------------------------------
 
 def build_snapshots_html(snapshots: list[dict], title: str = "CPU utilization") -> str:
+    """
+    Строит HTML-таблицу снимков /proc/stat.
+
+    Первый снимок (usage=None) — baseline, он отображается как строка
+    с пометкой "baseline" вместо процентов.
+    Это объясняет почему Sample 1 не имеет цифр: он нужен только
+    как точка отсчёта для вычисления delta в Sample 2, 3, ...
+    """
+    # Собираем все имена ядер из снимков с usage
     cores: list[str] = []
     for s in snapshots:
         if s.get("usage"):
@@ -84,22 +94,42 @@ def build_snapshots_html(snapshots: list[dict], title: str = "CPU utilization") 
                     cores.append(c)
     cores.sort(key=lambda x: (x != "cpu", x))
 
-    table = (
-        "<table><thead><tr>"
-        + "".join(f"<th>{'Sample' if i == 0 else cores[i-1]}</th>"
-                  for i in range(len(cores) + 1))
-        + "</tr></thead><tbody>"
-    )
+    if not cores:
+        return _wrap(title, "<p>Нет данных об использовании CPU</p>")
+
+    # Заголовок
+    ths = "<th>Sample</th><th>Роль</th>" + "".join(f"<th>{c}</th>" for c in cores)
+    table = f"<table><thead><tr>{ths}</tr></thead><tbody>"
+
     for i, s in enumerate(snapshots):
-        if not s.get("usage"):
-            continue
-        table += "<tr><td>" + str(i + 1) + "</td>"
-        for c in cores:
-            table += f"<td class='num'>{_usage_color(s['usage'].get(c))}</td>"
-        table += "</tr>"
+        sample_num = i + 1
+
+        if s.get("usage") is None:
+            # Первый снимок — baseline, usage не вычислен (нет предыдущего)
+            role = "<span class='na'>baseline</span>"
+            cells = "".join(
+                f"<td class='num'><span class='na'>—</span></td>"
+                for _ in cores
+            )
+        else:
+            role = "measurement"
+            cells = "".join(
+                f"<td class='num'>{_usage_color(s['usage'].get(c))}</td>"
+                for c in cores
+            )
+
+        table += f"<tr><td>{sample_num}</td><td>{role}</td>{cells}</tr>"
+
     table += "</tbody></table>"
 
-    return _wrap(title, table)
+    # Пояснение под таблицей
+    note = (
+        "<p style='color:#585b70;font-size:11px;margin-top:8px'>"
+        "Sample 1 = baseline (точка отсчёта). "
+        "Нагрузка вычисляется как delta между двумя последовательными снимками."
+        "</p>"
+    )
+    return _wrap(title, table + note)
 
 
 def attach_snapshots(snapshots: list[dict], name: str = "CPU snapshots") -> None:
@@ -186,7 +216,8 @@ def attach_memtester(mem_result: dict) -> None:
             "passes":           mem_result.get("passes"),
             "exit_code":        mem_result.get("exit_code"),
             "timeout_sec":      mem_result.get("timeout_sec"),
-            "fail_lines":       mem_result.get("errors", []),
+            "fail_count":       len(mem_result.get("errors", [])),
+            "fail_lines":       mem_result.get("errors", [])[:10],
         }, indent=2),
         name="memtester metrics",
         attachment_type=allure.attachment_type.JSON,

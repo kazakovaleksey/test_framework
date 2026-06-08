@@ -2,8 +2,12 @@
 CPU smoke/sanity тесты.
 
 Precheck перед каждым тестом:
-  1. хост доступен (ping + SSH) → pytest.fail  — красный
-  2. stress-ng установлен        → pytest.skip  — жёлтый
+  1. хост доступен (SSH) → assert_host_reachable → pytest.fail (красный)
+  2. stress-ng установлен → check_tool_available → pytest.skip (жёлтый)
+
+Исправления:
+  - check_load_total получает workers и nproc → порог динамический
+  - build_snapshots_html показывает Sample 1 как baseline (было пропущено)
 """
 
 import json
@@ -13,7 +17,6 @@ import pytest
 
 from utils.logger import logger
 from utils.load.load_runner import (
-    check_host_reachable,
     check_tool_available,
     get_cpu_info,
     take_cpu_snapshots,
@@ -43,8 +46,9 @@ from utils.load.load_report import (
     attach_dmesg,
     attach_thresholds,
 )
+from utils.error_handling.host_errors import assert_host_reachable
 
-CPU_LOAD_CASES = [(1, 10), (2, 10), (4, 10)]
+CPU_LOAD_CASES = [(1, 10), (2, 10), (4, 10), (8,10)]
 
 
 def _assert_no_errors(errors: list[str], context: str = "") -> None:
@@ -53,23 +57,9 @@ def _assert_no_errors(errors: list[str], context: str = "") -> None:
         raise AssertionError(prefix + "\n".join(errors))
 
 
-def _precheck(jump, host: str, target_name: str) -> None:
-    """
-    - Хост недоступен  → pytest.fail  (красный)
-    - stress-ng нет    → pytest.skip  (жёлтый)
-    """
+def _precheck_with_stress(jump, host: str, target_name: str) -> None:
     with allure.step("Precheck: доступность хоста"):
-        reachability = check_host_reachable(jump, host)
-        allure.attach(
-            body=json.dumps(reachability, indent=2, ensure_ascii=False),
-            name="Host reachability",
-            attachment_type=allure.attachment_type.JSON,
-        )
-        if not reachability["reachable"]:
-            pytest.fail(
-                f"[{target_name}] Хост недоступен: {reachability['error']}\n"
-                "Тест прерван — инфраструктурная проблема, не проблема ПО."
-            )
+        assert_host_reachable(jump, host, timeout=10, target_name=target_name)
 
     with allure.step("Precheck: наличие stress-ng"):
         tool = check_tool_available(jump, host, "stress-ng")
@@ -80,6 +70,11 @@ def _precheck(jump, host: str, target_name: str) -> None:
         )
         if not tool["available"]:
             pytest.skip(tool["error"])
+
+
+def _precheck_without_stress(jump, host: str, target_name: str) -> None:
+    with allure.step("Precheck: доступность хоста"):
+        assert_host_reachable(jump, host, timeout=10, target_name=target_name)
 
 
 def _get_expected_cpu(request) -> int | None:
@@ -96,18 +91,7 @@ def _get_expected_cpu(request) -> int | None:
 @allure.story("CPU: определение ядер")
 @allure.title("CPU cores present: {load_target_name}")
 def test_cpu_cores_present(jump, load_target_name, load_host, request):
-    with allure.step("Precheck: доступность хоста"):
-        reachability = check_host_reachable(jump, load_host)
-        allure.attach(
-            body=json.dumps(reachability, indent=2, ensure_ascii=False),
-            name="Host reachability",
-            attachment_type=allure.attachment_type.JSON,
-        )
-        if not reachability["reachable"]:
-            pytest.fail(
-                f"[{load_target_name}] Хост недоступен: {reachability['error']}"
-            )
-    # stress-ng для этого теста не нужен — пропускаем tool check
+    _precheck_without_stress(jump, load_host, load_target_name)
 
     with allure.step("Сбор информации о CPU"):
         info = get_cpu_info(jump, load_host)
@@ -137,19 +121,13 @@ def test_cpu_cores_present(jump, load_target_name, load_host, request):
 @allure.story("CPU: idle нагрузка")
 @allure.title("CPU idle load: {load_target_name}")
 def test_cpu_load_low_in_idle(jump, load_target_name, load_host):
-    with allure.step("Precheck: доступность хоста"):
-        reachability = check_host_reachable(jump, load_host)
-        allure.attach(
-            body=json.dumps(reachability, indent=2, ensure_ascii=False),
-            name="Host reachability",
-            attachment_type=allure.attachment_type.JSON,
-        )
-        if not reachability["reachable"]:
-            pytest.fail(f"[{load_target_name}] Хост недоступен: {reachability['error']}")
+    _precheck_without_stress(jump, load_host, load_target_name)
 
     threshold = THRESHOLDS["idle_max_total_pct"]
 
     with allure.step("Снятие 3 снимков /proc/stat (интервал 2с)"):
+        # Снимок 1 = baseline (usage=None, отображается как baseline в отчёте)
+        # Снимки 2, 3 = реальные замеры delta
         snapshots = take_cpu_snapshots(jump, load_host, count=3, interval=2.0)
 
     attach_snapshots(snapshots, "CPU idle snapshots")
@@ -171,7 +149,21 @@ def test_cpu_load_low_in_idle(jump, load_target_name, load_host):
 @pytest.mark.parametrize("workers,timeout_sec", CPU_LOAD_CASES,
                          ids=[f"w{w}_t{t}" for w, t in CPU_LOAD_CASES])
 def test_cpu_full_load(jump, load_target_name, load_host, workers, timeout_sec):
-    _precheck(jump, load_host, load_target_name)
+
+    _precheck_with_stress(jump, load_host, load_target_name)
+
+    # Получаем nproc для динамического порога
+    with allure.step("Получение nproc для расчёта порога"):
+        cpu_info = get_cpu_info(jump, load_host)
+        nproc    = cpu_info.get("nproc")
+        logger.info(f"[{load_target_name}] nproc={nproc}, workers={workers}")
+
+        if nproc:
+            expected_min_pct = round((workers / nproc) * 100 * 0.8, 1)
+            logger.info(
+                f"[{load_target_name}] Динамический порог: "
+                f"{workers}/{nproc} * 100 * 0.8 = {expected_min_pct}%"
+            )
 
     pid_file  = None
     snapshots = []
@@ -181,10 +173,15 @@ def test_cpu_full_load(jump, load_target_name, load_host, workers, timeout_sec):
             pid_file = run_stress_cpu_background(
                 jump, load_host, workers, timeout_sec, tag=f"w{workers}"
             )
+            # _wait_for_process внутри run_stress_cpu_background
+            # подтверждает факт запуска — sleep здесь не нужен
 
         with allure.step("Снятие снимков /proc/stat во время нагрузки"):
+
             snap_count = max(3, timeout_sec // 3)
-            snapshots  = take_cpu_snapshots(jump, load_host, count=snap_count, interval=2.0)
+            snapshots  = take_cpu_snapshots(
+                jump, load_host, count=snap_count, interval=2.0
+            )
 
     finally:
         with allure.step("Cleanup: остановка stress-ng"):
@@ -193,15 +190,20 @@ def test_cpu_full_load(jump, load_target_name, load_host, workers, timeout_sec):
 
     attach_snapshots(snapshots, "CPU full load snapshots")
     attach_thresholds({
-        "workers":            workers,
-        "timeout_sec":        timeout_sec,
-        "load_min_total_pct": THRESHOLDS["load_min_total_pct"],
+        "workers":             workers,
+        "nproc":               nproc,
+        "timeout_sec":         timeout_sec,
+        "threshold_mode":      "dynamic: (workers/nproc)*100*0.8" if nproc else "fixed",
+        "load_min_total_pct":  expected_min_pct if nproc else THRESHOLDS["load_min_total_pct"],
     })
 
-    with allure.step(f"Проверка: total CPU > {THRESHOLDS['load_min_total_pct']}%"):
-        _assert_no_errors(check_load_total(snapshots), "full_load")
+    with allure.step("Проверка: total CPU достиг ожидаемого уровня"):
+        # Передаём workers и nproc → порог рассчитывается динамически
+        errors = check_load_total(snapshots, workers=workers, nproc=nproc)
+        _assert_no_errors(errors, "full_load")
 
-    with allure.step("Проверка доступности системы"):
+    with allure.step("Проверка доступности системы после нагрузки"):
+        assert_host_reachable(jump, load_host, timeout=10, target_name=load_target_name)
         alive = check_alive(jump, load_host)
         attach_alive(alive)
         _assert_no_errors(chk_alive(alive), "alive")
@@ -224,15 +226,24 @@ def test_cpu_full_load(jump, load_target_name, load_host, workers, timeout_sec):
 @allure.title("CPU load by cores: {load_target_name} | workers={workers}")
 @pytest.mark.parametrize("workers,timeout_sec", CPU_LOAD_CASES,
                          ids=[f"w{w}_t{t}" for w, t in CPU_LOAD_CASES])
+
 def test_cpu_load_by_cores(jump, load_target_name, load_host, workers, timeout_sec):
-    _precheck(jump, load_host, load_target_name)
+    """
+    Проверяет что stress-ng нагрузил ровно workers ядер.
+    Использует пиковую нагрузку по каждому ядру (per-core),
+    а не total — это правильно для данного теста.
+    """
+    _precheck_with_stress(jump, load_host, load_target_name)
 
     pid_file  = None
     snapshots = []
+    baseline  = []
+    recovery  = []
 
     try:
         with allure.step("Baseline снимок до нагрузки"):
-            baseline = take_cpu_snapshots(jump, load_host, count=1, interval=0)
+            baseline_raw = take_cpu_snapshots(jump, load_host, count=1, interval=0)
+            baseline = baseline_raw if baseline_raw is not None else []
 
         with allure.step(f"Запуск stress-ng: {workers} workers"):
             pid_file = run_stress_cpu_background(
@@ -240,7 +251,8 @@ def test_cpu_load_by_cores(jump, load_target_name, load_host, workers, timeout_s
             )
 
         with allure.step("Снимки во время нагрузки"):
-            snapshots = take_cpu_snapshots(jump, load_host, count=3, interval=2.0)
+            snapshots_raw = take_cpu_snapshots(jump, load_host, count=3, interval=2.0)
+            snapshots = snapshots_raw if snapshots_raw is not None else []
 
     finally:
         with allure.step("Cleanup"):
@@ -248,7 +260,8 @@ def test_cpu_load_by_cores(jump, load_target_name, load_host, workers, timeout_s
                 stop_stress_background(jump, load_host, pid_file)
 
     with allure.step("Recovery: снимки после завершения"):
-        recovery = take_cpu_snapshots(jump, load_host, count=2, interval=2.0)
+        recovery_raw = take_cpu_snapshots(jump, load_host, count=2, interval=2.0)
+        recovery = recovery_raw if recovery_raw is not None else []
 
     attach_snapshots(baseline + snapshots + recovery,
                      "CPU by cores: baseline → load → recovery")
@@ -266,7 +279,8 @@ def test_cpu_load_by_cores(jump, load_target_name, load_host, workers, timeout_s
         if recovery_errors:
             logger.warning(f"[{load_target_name}] Recovery не полный: {recovery_errors}")
 
-    with allure.step("Проверка доступности системы"):
+    with allure.step("Проверка доступности системы после нагрузки"):
+        assert_host_reachable(jump, load_host, timeout=10, target_name=load_target_name)
         alive = check_alive(jump, load_host)
         attach_alive(alive)
         _assert_no_errors(chk_alive(alive), "alive")
@@ -282,9 +296,8 @@ def test_cpu_load_by_cores(jump, load_target_name, load_host, workers, timeout_s
 @allure.story("CPU: affinity")
 @allure.title("CPU affinity: {load_target_name} | cpu=1")
 def test_cpu_affinity(jump, load_target_name, load_host):
-    _precheck(jump, load_host, load_target_name)
+    _precheck_with_stress(jump, load_host, load_target_name)
 
-    # taskset нужен отдельно
     with allure.step("Precheck: наличие taskset"):
         tool = check_tool_available(jump, load_host, "taskset")
         allure.attach(
@@ -311,6 +324,7 @@ def test_cpu_affinity(jump, load_target_name, load_host):
             snapshots = take_cpu_snapshots(jump, load_host, count=3, interval=2.0)
 
         with allure.step("Проверка affinity процесса (taskset -pc <pid>)"):
+            # pid_file → точный PID, не pgrep по имени
             taskset_out = get_process_affinity(jump, load_host, pid_file)
             logger.info(f"[{load_target_name}] taskset: {taskset_out}")
             allure.attach(
@@ -342,7 +356,8 @@ def test_cpu_affinity(jump, load_target_name, load_host):
     with allure.step(f"Проверка: cpu{allowed_cpu} нагружен, остальные нет"):
         _assert_no_errors(check_affinity(snapshots, allowed_cpu), "affinity")
 
-    with allure.step("Проверка доступности системы"):
+    with allure.step("Проверка доступности системы после нагрузки"):
+        assert_host_reachable(jump, load_host, timeout=10, target_name=load_target_name)
         alive = check_alive(jump, load_host)
         attach_alive(alive)
         _assert_no_errors(chk_alive(alive), "alive")

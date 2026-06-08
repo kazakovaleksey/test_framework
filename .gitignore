@@ -35,3 +35,4 @@ desktop.ini
 *.local.yaml
 *.local.yml
 config.local.yaml.continue/
+.continue/

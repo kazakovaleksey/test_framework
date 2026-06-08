@@ -2,20 +2,16 @@
 RAM smoke/sanity тесты:
   - test_ram_memtester_basic      — memtester с фиксированным объёмом
   - test_ram_memtester_by_percent — memtester с % от MemAvailable
-
-Precheck перед каждым тестом:
-  1. хост доступен (ping + SSH) → pytest.fail  — красный
-  2. memtester установлен        → pytest.skip  — жёлтый
 """
 
 import json
+import re
 
 import allure
 import pytest
 
 from utils.logger import logger
 from utils.load.load_runner import (
-    check_host_reachable,
     check_tool_available,
     get_meminfo,
     run_memtester,
@@ -33,14 +29,15 @@ from utils.load.load_report import (
     attach_dmesg,
     attach_thresholds,
 )
+from utils.error_handling.host_errors import assert_host_reachable
 
 MEMTESTER_BASIC_MB = 64
 
 MEMTESTER_PERCENT_CASES = [
     (5, 1),
-#    (25, 1), для сокращения времени временно закомментированы
-#    (50, 1),
-#    (80, 1),
+    # (25, 1), для сокращения времени временно закомментированы датасеты
+    # (50, 1),
+    # (80, 1),
 ]
 
 
@@ -53,21 +50,11 @@ def _assert_no_errors(errors: list[str], context: str = "") -> None:
 def _precheck(jump, host: str, target_name: str) -> None:
     """
     Выполняется перед каждым тестом.
-    - Хост недоступен → pytest.fail  (красный, инфраструктурная проблема)
-    - memtester нет   → pytest.skip  (жёлтый, утилита не установлена)
+    - Хост недоступен → pytest.fail (красный, инфраструктурная проблема)
+    - memtester нет   → pytest.skip (жёлтый, утилита не установлена)
     """
     with allure.step("Precheck: доступность хоста"):
-        reachability = check_host_reachable(jump, host)
-        allure.attach(
-            body=json.dumps(reachability, indent=2, ensure_ascii=False),
-            name="Host reachability",
-            attachment_type=allure.attachment_type.JSON,
-        )
-        if not reachability["reachable"]:
-            pytest.fail(
-                f"[{target_name}] Хост недоступен: {reachability['error']}\n"
-                "Тест прерван — инфраструктурная проблема, не проблема ПО."
-            )
+        assert_host_reachable(jump, host, timeout=10, target_name=target_name)
 
     with allure.step("Precheck: наличие memtester"):
         tool = check_tool_available(jump, host, "memtester")
@@ -84,32 +71,23 @@ def _attach_memtester_readable(mem_result: dict) -> None:
     """
     Прикрепляет вывод memtester в читаемом виде.
 
-    memtester пишет прогресс через \r (carriage return) —
+    memtester пишет прогресс через \b (backspace) —
     в Allure это выглядит как каша.
-    Заменяем \r\n → \n и \r → \n, оставляем только последнюю
-    строку каждого 'прогресс-блока' (финальный результат теста).
+    Удаляем \b и следующий символ (часть прогресс-бара).
     """
     raw = mem_result.get("stdout", "") + mem_result.get("stderr", "")
 
-    # Разбиваем по \r и \n, берём непустые строки
-    lines = []
-    for chunk in raw.replace("\r\n", "\n").replace("\r", "\n").splitlines():
-        chunk = chunk.strip()
-        if chunk:
-            lines.append(chunk)
+    # Очищаем \b и следующий символ (прогресс-бар)
+    cleaned = re.sub(r'[\\b\x08].', '', raw)
+    # Дополнительно убираем множественные \b подряд
+    cleaned = re.sub(r'[\\b\x08]+', '', cleaned)
+    # Заменяем \r\n → \n и \r → \n
+    cleaned = cleaned.replace("\r\n", "\n").replace("\r", "\n")
+    # Заменяем множественные пробелы на один
+    cleaned = re.sub(r'\s+', ' ', cleaned)
+    cleaned = cleaned.strip()
 
-    # Группируем: строки вида "Loop X/Y:" — заголовок блока,
-    # строки с "ok" / "FAIL" / "testing" — результат
-    cleaned = []
-    for line in lines:
-        # Пропускаем промежуточные "testing with pattern X" без результата
-        if line.startswith("testing with") and not any(
-            kw in line.lower() for kw in ("ok", "fail", "done")
-        ):
-            continue
-        cleaned.append(line)
-
-    readable = "\n".join(cleaned) if cleaned else "(нет вывода)"
+    readable = cleaned if cleaned else "(нет вывода)"
 
     allure.attach(
         body=readable,
@@ -118,12 +96,12 @@ def _attach_memtester_readable(mem_result: dict) -> None:
     )
     allure.attach(
         body=json.dumps({
-            "exit_code":    mem_result.get("exit_code"),
-            "size_mb":      mem_result.get("size_mb"),
-            "passes":       mem_result.get("passes"),
-            "timeout_sec":  mem_result.get("timeout_sec"),
-            "fail_count":   len(mem_result.get("errors", [])),
-            "fail_lines":   mem_result.get("errors", [])[:10],
+            "exit_code": mem_result.get("exit_code"),
+            "size_mb": mem_result.get("size_mb"),
+            "passes": mem_result.get("passes"),
+            "timeout_sec": mem_result.get("timeout_sec"),
+            "fail_count": len(mem_result.get("errors", [])),
+            "fail_lines": mem_result.get("errors", [])[:10],
         }, indent=2),
         name="memtester metrics",
         attachment_type=allure.attachment_type.JSON,
@@ -148,15 +126,16 @@ def test_ram_memtester_basic(jump, load_target_name, load_host, size_mb):
     _attach_memtester_readable(mem_result)
     attach_thresholds({
         "memory_tested_mb": size_mb,
-        "passes":           1,
-        "timeout_sec":      mem_result.get("timeout_sec"),
-        "mem_source":       "fixed",
+        "passes": 1,
+        "timeout_sec": mem_result.get("timeout_sec"),
+        "mem_source": "fixed",
     })
 
     with allure.step("Проверка результатов memtester"):
         _assert_no_errors(check_memtester(mem_result), "memtester")
 
-    with allure.step("Проверка доступности системы"):
+    with allure.step("Проверка доступности системы после теста"):
+        assert_host_reachable(jump, load_host, timeout=10, target_name=load_target_name)
         alive = check_alive(jump, load_host)
         attach_alive(alive)
         _assert_no_errors(chk_alive(alive), "alive")
@@ -206,17 +185,18 @@ def test_ram_memtester_by_percent(jump, load_target_name, load_host, percent, pa
 
     _attach_memtester_readable(mem_result)
     attach_thresholds({
-        "percent":          percent,
+        "percent": percent,
         "memory_tested_mb": size_mb,
-        "passes":           passes,
-        "timeout_sec":      mem_result.get("timeout_sec"),
-        "mem_source":       "MemAvailable",
+        "passes": passes,
+        "timeout_sec": mem_result.get("timeout_sec"),
+        "mem_source": "MemAvailable",
     })
 
     with allure.step("Проверка результатов memtester"):
         _assert_no_errors(check_memtester(mem_result), "memtester")
 
-    with allure.step("Проверка доступности системы"):
+    with allure.step("Проверка доступности системы после теста"):
+        assert_host_reachable(jump, load_host, timeout=10, target_name=load_target_name)
         alive = check_alive(jump, load_host)
         attach_alive(alive)
         _assert_no_errors(chk_alive(alive), "alive")

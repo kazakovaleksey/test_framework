@@ -1,18 +1,21 @@
 """
 Connectivity smoke-тест: LTE USB-модемы определились как физические устройства.
 
-Таргеты: секции host.yaml, имя которых содержит 'usb_modem'.
-expected_modems вычисляется автоматически — сколько usb_modem* секций
-указывает на один и тот же IP, столько модемов и ожидается на хосте.
+Таргеты: секции host.yaml, у которых в интерфейсах есть интерфейс с "usb_modem" в имени.
+expected_modems вычисляется автоматически — сколько usb_modem* интерфейсов в этом таргете.
 
 Пример host.yaml:
   ssh:
-    usb_modem1:
-      host: 192.168.1.10
+    lte1:
+      host: 192.168.1.1
       user: root
-    usb_modem2:
-      host: 192.168.1.10   # тот же хост → expected_modems=2
-      user: root
+      interfaces:
+        - name: usb_modem3
+          ifname: usb_modem3
+          mtu: 1500
+        - name: usb_modem4
+          ifname: usb_modem4
+          mtu: 1500
 """
 
 import allure
@@ -22,6 +25,7 @@ from utils.logger import logger
 from utils.load.load_runner import check_alive, get_dmesg_tail
 from utils.load.load_checks import check_alive as chk_alive, check_dmesg
 from utils.load.load_report import attach_alive, attach_dmesg
+from utils.error_handling.host_errors import assert_host_reachable
 
 
 # ---------------------------------------------------------------------------
@@ -91,7 +95,7 @@ def _assert_no_errors(errors: list[str], context: str = "") -> None:
 
 @allure.feature("Connectivity")
 @allure.story("LTE: USB-модем определился")
-@allure.title("LTE USB modem (mmcli): {usb_modem_target}")
+@allure.title("LTE USB modem (mmcli): {usb_modem_target_name}")
 def test_lte_modem_mmcli(jump, usb_modem_target):
     """
     Проверяет что LTE USB-модемы на таргете:
@@ -99,20 +103,6 @@ def test_lte_modem_mmcli(jump, usb_modem_target):
       2. каждый модем — физическое устройство (equipment identifier заполнен);
       3. количество модемов совпадает с числом usb_modem* интерфейсов;
       4. таргет жив после теста;
-      5. dmesg без критических ошибок.
-    """
-    target_name, host, expected_modems = usb_modem_target
-
-    logger.info(
-        f"[{target_name}] host={host}, "
-        f"expected_modems={expected_modems}"
-    )
-    """
-    Проверяет что LTE USB-модемы на таргете:
-      1. обнаружены ModemManager через mmcli -L;
-      2. каждый модем — физическое устройство (equipment identifier заполнен);
-      3. количество модемов совпадает с числом usb_modem* секций в host.yaml;
-      4. таргет жив после теста (echo/uptime/uname);
       5. dmesg без критических ошибок.
 
     usb_modem_target = (target_name, host, expected_modems) —
@@ -124,6 +114,10 @@ def test_lte_modem_mmcli(jump, usb_modem_target):
         f"[{target_name}] host={host}, "
         f"expected_modems={expected_modems}"
     )
+
+    # Precheck: доступность хоста
+    with allure.step("Precheck: доступность хоста"):
+        assert_host_reachable(jump, host, timeout=10, target_ssh=jump)
 
     # ------------------------------------------------------------------
     # Шаг 1: mmcli -L
@@ -197,7 +191,7 @@ def test_lte_modem_mmcli(jump, usb_modem_target):
         assert len(modem_indices) == expected_modems, (
             f"[{target_name}] Найдено {len(modem_indices)} модемов, "
             f"ожидалось {expected_modems} "
-            f"(по числу usb_modem* секций с host={host} в host.yaml).\n"
+            f"(по числу usb_modem* интерфейсов с usb_modem в имени в host.yaml).\n"
             f"Индексы: {modem_indices}"
         )
 
@@ -205,6 +199,7 @@ def test_lte_modem_mmcli(jump, usb_modem_target):
     # Шаг 5: alive check
     # ------------------------------------------------------------------
     with allure.step("Проверка доступности системы после теста"):
+        assert_host_reachable(jump, host, timeout=10, target_ssh=jump)
         alive = check_alive(jump, host)
         attach_alive(alive)
         _assert_no_errors(chk_alive(alive), "alive")

@@ -5,13 +5,12 @@
 
 THRESHOLDS = {
     "idle_max_total_pct":     10.0,
-    "load_min_total_pct":     70.0,
+    "load_min_total_pct":     70.0,   # используется только если nproc не передан
     "active_core_min_pct":    60.0,
     "affinity_allowed_pct":   70.0,
     "affinity_other_max_pct": 30.0,
 }
 
-# exit_code → человекочитаемая причина
 _MEMTESTER_EXIT_REASONS: dict[int, str] = {
     -1:  "SSH/transport ошибка — jump не смог выполнить команду",
     1:   "memtester обнаружил ошибки памяти (тест памяти провален)",
@@ -81,8 +80,20 @@ def check_idle_load(snapshots: list[dict],
 
 
 def check_load_total(snapshots: list[dict],
+                     workers: int | None = None,
+                     nproc: int | None = None,
                      threshold: float | None = None) -> list[str]:
-    limit  = threshold if threshold is not None else THRESHOLDS["load_min_total_pct"]
+    """
+    Проверяет нагрузку во время stress-ng.
+
+    Если переданы workers и nproc — порог рассчитывается динамически:
+      expected = (workers / nproc) * 100 * 0.8   (80% от теоретического максимума)
+
+    Это учитывает что total CPU = 1 воркер / N ядер.
+    Например: 1 воркер на 8 ядрах → ожидаем ≥ 10% (= 1/8 * 100 * 0.8).
+
+    Если workers/nproc не переданы — используется фиксированный threshold.
+    """
     usages = [
         s["usage"]["cpu"]
         for s in snapshots
@@ -90,9 +101,23 @@ def check_load_total(snapshots: list[dict],
     ]
     if not usages:
         return ["Нет данных об использовании CPU во время нагрузки"]
+
+    # Динамический порог
+    if workers is not None and nproc is not None and nproc > 0:
+        limit = round((workers / nproc) * 100 * 0.8, 1)
+    else:
+        limit = threshold if threshold is not None else THRESHOLDS["load_min_total_pct"]
+
     max_usage = max(usages)
     if max_usage < limit:
-        return [f"Максимальная нагрузка: {max_usage:.1f}% < {limit}%"]
+        detail = ""
+        if workers is not None and nproc is not None:
+            detail = (
+                f" (workers={workers}, nproc={nproc}, "
+                f"теоретический max={(workers/nproc*100):.1f}%, "
+                f"порог=80% от него)"
+            )
+        return [f"Максимальная нагрузка: {max_usage:.1f}% < {limit:.1f}%{detail}"]
     return []
 
 
@@ -163,10 +188,6 @@ def check_dmesg(dmesg_info: dict) -> list[str]:
 
 
 def check_memtester(mem_result: dict) -> list[str]:
-    """
-    Проверяет результат run_memtester().
-    Для каждого ненулевого exit_code даёт конкретную причину из словаря.
-    """
     errors = []
     code   = mem_result["exit_code"]
     stdout = mem_result.get("stdout", "")
@@ -185,21 +206,15 @@ def check_memtester(mem_result: dict) -> list[str]:
             + "\n".join(f"  {l}" for l in fail_lines[:10])
         )
 
-    # Пустой stdout при exit=0 — аномалия, даём точную формулировку
     if code == 0 and not stdout.strip():
         errors.append(
             "memtester вернул exit=0 но stdout пустой. "
             "Вероятно, процесс был убит (OOM killer) или завис."
         )
-
     return errors
 
 
 def calc_size_mb(meminfo: dict, percent: int) -> tuple[int | None, str | None]:
-    """
-    Возвращает (size_mb, None) или (None, reason).
-    pytest.skip() / fail вызывает тест сам.
-    """
     avail_kb = meminfo.get("MemAvailable_kb")
     if not avail_kb:
         return None, "MemAvailable не получен из /proc/meminfo"

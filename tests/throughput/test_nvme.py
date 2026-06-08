@@ -6,6 +6,7 @@ from utils.logger import logger
 from utils.nvme.nvme_runner import check_nvme_available, run_dd_write_test
 from utils.nvme.nvme_checks import annotate, assert_all_passed
 from utils.nvme.nvme_report import attach_nvme_pair
+from utils.error_handling.host_errors import assert_host_reachable
 
 NVME_CASES = [
     ("1M", 10,    "10M/s", 3, "zero"),
@@ -37,10 +38,13 @@ def test_nvme_write_speed(
         f"expected={expected_speed}, repeat={repeat}, pattern={data_pattern}"
     )
 
+    # Precheck: доступность хоста
+    with allure.step("Precheck: доступность хоста"):
+        assert_host_reachable(jump, nvme_host, timeout=10, target_ssh=jump, target_name=nvme_target_name)
+
     with allure.step("Шаг 0: проверка NVMe"):
-        assert check_nvme_available(jump, nvme_target_name, nvme_host), (
-            f"NVMe на {nvme_target_name} недоступен"
-        )
+        if not check_nvme_available(jump, nvme_target_name, nvme_host):
+            pytest.fail(f"[{nvme_target_name}] NVMe на {nvme_target_name} недоступен")
 
     results = []
     speed_values = []
