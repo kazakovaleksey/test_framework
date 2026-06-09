@@ -1,8 +1,6 @@
-from pathlib import Path
-
 import pytest
-
-from utils.config_loader import load_config, get_all_targets, collect_ping_params
+from utils.config_loader import load_config
+from utils.targets import get_all_targets
 
 
 @pytest.fixture(scope="session")
@@ -57,17 +55,20 @@ def pytest_sessionstart(session):
 
 
 def pytest_sessionfinish(session, exitstatus):
-    device_id = session.config.getoption("--device-id")
-
-    from utils.iperf_state import iperf_summary
-    from utils.iperf_report import build_summary_html
+    from pathlib import Path
+    from fixtures.iperf import _get_summary as _get_iperf_summary
+    from fixtures.nvme import _get_nvme_summary
+    from utils.iperf.iperf_report import build_summary_html
     from utils.logger import logger
+
+    device_id     = session.config.getoption("--device-id")
+    iperf_summary = _get_iperf_summary(session)
+    nvme_summary  = _get_nvme_summary(session)
 
     if not iperf_summary:
         logger.info("iperf_summary пустой, файл не создаётся")
         return
 
-    # Добавляешь device_id ко всем ключам один раз в конце
     labelled_summary = {
         f"[{device_id}] {key}": results
         for key, results in iperf_summary.items()

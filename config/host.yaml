@@ -1,7 +1,7 @@
 # verify_host_key: true  — включить проверку host key на таргетах (по умолчанию false)
 ssh:
   jump:
-    host: 10.109.0.67
+    host: 10.109.0.243
     port: 22
     user: user
     pass:
@@ -11,6 +11,7 @@ ssh:
     port: 22
     user: root
     pass:
+    expected_cpu: 8
     interfaces:
       - name: LTE_link1
         ifname: eth0
@@ -60,6 +61,7 @@ ssh:
     port: 22
     user: root
     pass:
+    expected_cpu: 8
     interfaces:
       - name: LTE_link3
         ifname: eth0
@@ -70,6 +72,7 @@ ssh:
     port: 22
     user: root
     pass:
+    expected_cpu: 8
     interfaces:
       - name: loopback
         ifname: lo

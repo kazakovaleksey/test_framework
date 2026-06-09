@@ -1,1 +1,0 @@
-iperf_summary: dict[str, list] = {}

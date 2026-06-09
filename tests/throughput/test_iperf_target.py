@@ -1,36 +1,18 @@
 import allure
 import pytest
 
-from utils.iperf_runner import run_all
-from utils.iperf_checks import annotate, assert_all_passed
-from utils.iperf_report import attach_pair
+from utils.iperf.iperf_runner import run_all
+from utils.iperf.iperf_checks import annotate, assert_all_passed
+from utils.iperf.iperf_report import attach_pair
 from utils.logger import logger
-from utils.iperf_state import iperf_summary
-
-
-def _check_connectivity(jump,
-                        server_name, server_ip,
-                        client_name, client_ip) -> None:
-    """Проверка доступности хостов (ping + SSH)."""
-    with allure.step("Проверка доступности хостов (ping)"):
-        for name, ip in [(server_name, server_ip), (client_name, client_ip)]:
-            code, _, _ = jump.run(f"ping -c 1 -W 2 {ip}")
-            assert code == 0, f"Хост {name} ({ip}) недоступен"
-            logger.info(f"  {name} доступен")
-
-    with allure.step("Проверка SSH доступа"):
-        for name, ip in [(server_name, server_ip), (client_name, client_ip)]:
-            code, _, err = jump.run(f"ssh root@{ip} 'echo SSH OK'")
-            if code != 0:
-                pytest.skip(f"SSH на {name} (root@{ip}) недоступен: {err}")
-            logger.info(f"  SSH root@{name} доступен")
+from utils.error_handling.host_errors import assert_host_reachable
 
 
 @allure.feature("Iperf throughput")
 @allure.story("Iperf3 Tests")
 @allure.title("Пропускная способность: {server_name} <-> {client_name}")
 def test_iperf_between_hosts(jump, server_name, client_name,
-                             iperf_hosts, iperf_server):
+                             iperf_hosts, iperf_server, iperf_summary):
     """
     Запускает матрицу iperf3-тестов (TCP/UDP x прямой/обратный)
     между двумя хостами через jump.
@@ -45,18 +27,20 @@ def test_iperf_between_hosts(jump, server_name, client_name,
     logger.info(f"Клиент: {client_name} ({client_user}@{client_ip})")
     logger.info("=" * 60)
 
-    _check_connectivity(
-        jump,
-        server_name, server_ip,
-        client_name, client_ip,
-    )
+    # Precheck: доступность обоих хостов через SSH
+    with allure.step("Precheck: доступность хостов"):
+        assert_host_reachable(jump, server_ip, timeout=10, target_ssh=jump, target_name=server_name)
+        assert_host_reachable(jump, client_ip, timeout=10, target_ssh=jump, target_name=client_name)
 
     with allure.step("Выполнение матрицы тестов TCP/UDP"):
         results = run_all(
             jump,
             server_ip=server_ip,
+            server_name=server_name,
+            client_name=client_name,
             client_ip=client_ip,
             client_user=client_user,
+            client_on_remote=True,
         )
 
     annotate(results)

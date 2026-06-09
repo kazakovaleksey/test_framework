@@ -1,16 +1,9 @@
 import allure
-import pytest
 
-from utils.config_loader import collect_ping_params, load_config
 from utils.logger import logger
+from utils.error_handling.host_errors import assert_host_reachable
 
 
-def pytest_generate_tests(metafunc):
-    if "target_name" in metafunc.fixturenames and "host" in metafunc.fixturenames:
-        metafunc.parametrize(
-            "target_name,host",
-            collect_ping_params(load_config()),
-        )
 
 
 @allure.feature("Ping targets")
@@ -25,6 +18,5 @@ def test_ping_target(jump, target_name, host):
         if err:
             logger.warning(f"stderr: {err.strip()}")
 
-    with allure.step("Check result"):
-        assert code == 0, f"Таргет {target_name} ({host}) недоступен с jump:\n{out}"
-        logger.info(f"[{target_name}] {host} доступен")
+    with allure.step("Проверка доступности target-хоста"):
+        assert_host_reachable(jump, host, timeout=10, target_ssh=jump)
