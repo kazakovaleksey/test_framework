@@ -81,3 +81,16 @@ def attach_version_summary(
         name="version summary",
         attachment_type=allure.attachment_type.TEXT,
     )
+
+
+def attach_update_util_output(result: dict, name: str) -> None:
+    """Прикрепляет вывод update_util в Allure."""
+    stdout = result.get("stdout", "") or ""
+    stderr = result.get("stderr", "") or ""
+    body = "\n".join(part for part in [stdout, stderr] if part).strip()
+
+    allure.attach(
+        body=body or "(нет вывода)",
+        name=name,
+        attachment_type=allure.attachment_type.TEXT,
+    )

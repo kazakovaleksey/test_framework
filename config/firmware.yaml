@@ -12,9 +12,9 @@ lte1:
   reboot_wait_sec:  90                                # ждать после прошивки
   expected_version: "Linux cbu-board-lte 6.1.84-rockchip-standard #1 SMP Mon Jun  1 18:39:06 UTC 2026 aarch64 GNU/Linux"          # опционально
 
-nvme1:
-  img_zip:          "update_files/update_nvme.zip"
-  img_name:         "nvme"
-  serial_port:      "/dev/ttyUSB2"
-  loader_wait_sec:  60
-  reboot_wait_sec:  90
+#nvme1:
+#  img_zip:          "update_files/update_nvme.zip"
+#  img_name:         "nvme"
+#  serial_port:      "/dev/ttyUSB2"
+#  loader_wait_sec:  60
+#  reboot_wait_sec:  90

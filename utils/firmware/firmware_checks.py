@@ -80,3 +80,21 @@ def check_serial_log(lines: list[str]) -> list[str]:
         line for line in lines
         if any(p in line.lower() for p in patterns)
     ]
+
+
+def check_update_util(update_result: dict) -> list[str]:
+    """Проверяет результат update_util update."""
+    errors = []
+
+    code = update_result.get("exit_code")
+    if code != 0:
+        errors.append(f"update_util exit_code != 0: {code}")
+
+    if not update_result.get("success"):
+        errors.append("update_util success == False")
+
+    stdout = update_result.get("stdout", "")
+    if code == 0 and not stdout.strip():
+        errors.append("update_util exit=0 но stdout пустой")
+
+    return errors

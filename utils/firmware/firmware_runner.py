@@ -537,3 +537,75 @@ class SerialLogger:
         lines = out.splitlines() if out else []
         logger.info(f"  SerialLogger: прочитано {len(lines)} строк")
         return lines
+
+
+# ---------------------------------------------------------------------------
+# OTA: копирование firmware на таргет
+# ---------------------------------------------------------------------------
+
+def scp_to_target(
+        jump,
+        local_path: str,
+        host: str,
+        remote_path: str,
+        sudo_password: str | None = None,
+) -> dict:
+    """Копирует файл через scp на таргет."""
+    if sudo_password:
+        cmd = (
+            f"echo {q(sudo_password)} | sudo -S scp "
+            f"-o StrictHostKeyChecking=no {q(local_path)} "
+            f"root@{q(host)}:{q(remote_path)}"
+        )
+    else:
+        cmd = (
+            f"scp -o StrictHostKeyChecking=no "
+            f"{q(local_path)} root@{q(host)}:{q(remote_path)}"
+        )
+
+    code, out, err = run_on_jump(jump, cmd, timeout=60)
+    return {
+        "success": code == 0,
+        "exit_code": code,
+        "output": out + err,
+    }
+
+
+# ---------------------------------------------------------------------------
+# OTA: update_util update
+# ---------------------------------------------------------------------------
+
+def run_update_util(
+        jump,
+        host: str,
+        img_name: str,
+        sudo_password: str | None = None,
+) -> dict:
+    """Выполняет 'update_util update' на таргете."""
+    cmd = "update_util update"
+
+    if sudo_password:
+        ssh_cmd = (
+            f"echo {q(sudo_password)} | sudo -S ssh "
+            f"-o ConnectTimeout=5 -o StrictHostKeyChecking=no "
+            f"-o UserKnownHostsFile=/dev/null "
+            f"root@{q(host)} {q(cmd)}"
+        )
+    else:
+        ssh_cmd = (
+            f"ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no "
+            f"-o UserKnownHostsFile=/dev/null "
+            f"root@{q(host)} {q(cmd)}"
+        )
+
+    code, out, err = run_on_jump(jump, ssh_cmd, timeout=120)
+    raw = (out + err).lower()
+    bad = any(x in raw for x in ["error", "fail", "failed", "timeout", "panic"])
+    success = code == 0 and not bad
+
+    return {
+        "success": success,
+        "exit_code": code,
+        "stdout": out,
+        "stderr": err,
+    }
