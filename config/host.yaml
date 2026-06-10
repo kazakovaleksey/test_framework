@@ -4,7 +4,7 @@ ssh:
     host: 10.109.0.243
     port: 22
     user: user
-    pass:
+    pass: "sdsda2020"
 
   lte1:
     host: 192.168.1.1

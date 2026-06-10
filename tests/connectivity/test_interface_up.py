@@ -1,3 +1,6 @@
+'''
+test_interface_is_up	Все интерфейсы из конфига host.yaml в состоянии UP на таргете
+'''
 import allure
 import pytest
 from paramiko.ssh_exception import SSHException

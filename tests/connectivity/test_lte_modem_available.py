@@ -1,4 +1,6 @@
-
+'''
+test_lte_modem_mmcli	LTE USB-модемы определились в ModemManager: найдены через mmcli -L, у каждого есть IMEI/MEID, количество == ожидаемому
+'''
 import allure
 import pytest
 
@@ -53,12 +55,13 @@ def _parse_fields(raw: str) -> dict[str, str]:
 
 
 def _equipment_id(fields: dict[str, str]) -> str | None:
-    """
-    Извлекает equipment identifier (IMEI/MEID) — признак физического устройства.
-    mmcli может называть поле по-разному в разных версиях.
-    """
+    normalized: dict[str, str] = {}
+    for k, v in fields.items():
+        norm_key = k.replace("|", "").strip().lower()
+        normalized[norm_key] = v
+
     for key in ("equipment identifier", "imei", "equipment id", "meid"):
-        val = fields.get(key)
+        val = normalized.get(key)
         if val and val not in ("--", "unknown", ""):
             return val
     return None

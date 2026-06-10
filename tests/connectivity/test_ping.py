@@ -1,3 +1,7 @@
+'''
+test_ping_target	Таргет хосты доступны с jump-хоста через ping
+'''
+
 import allure
 
 from utils.logger import logger

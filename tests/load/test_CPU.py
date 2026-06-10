@@ -1,3 +1,10 @@
+"""
+test_cpu_cores_present	Ядра CPU определены корректно, nproc == cpuinfo
+test_cpu_load_low_in_idle	В idle нагрузка < 10%
+test_cpu_full_load	Под нагрузкой (stress-ng) CPU ≥ порога (70% или динамический)
+test_cpu_load_by_cores	Загружено ≥ workers ядер (порог 60% на ядро)
+test_cpu_affinity	affinity-ядро ≥ 70%, другие < 30%
+"""
 import json
 
 import allure

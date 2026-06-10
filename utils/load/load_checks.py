@@ -4,11 +4,11 @@
 """
 
 THRESHOLDS = {
-    "idle_max_total_pct":     10.0,
-    "load_min_total_pct":     70.0,   # используется только если nproc не передан
-    "active_core_min_pct":    60.0,
-    "affinity_allowed_pct":   70.0,
-    "affinity_other_max_pct": 30.0,
+    "idle_max_total_pct":     10.0,   # в idle CPU не должен быть > 10%
+    "load_min_total_pct":     70.0,   # при нагрузке CPU должен быть >= 70%
+    "active_core_min_pct":    60.0,   # активное ядро должно быть нагружено >= 60%
+    "affinity_allowed_pct":   70.0,   # ядро с affinity должно быть >= 70%
+    "affinity_other_max_pct": 30.0,   # другие ядра не должны быть > 30%
 }
 
 _MEMTESTER_EXIT_REASONS: dict[int, str] = {

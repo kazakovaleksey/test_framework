@@ -1,5 +1,7 @@
+'''
+test_iperf_between_hosts	Пропускная способность между двумя хостами (матрица: TCP/UDP × прямой/обратный) через iperf3 (Получен результат пропускной способности)
+'''
 import allure
-import pytest
 
 from utils.iperf.iperf_runner import run_all
 from utils.iperf.iperf_checks import annotate, assert_all_passed

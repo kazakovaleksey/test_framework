@@ -1,3 +1,7 @@
+"""
+test_ram_memtester_basic	memtester прошло успешно на 64MB x1 pass (exit=0, нет ошибок памяти)
+test_ram_memtester_by_percent	memtester прошло успешно на x% MemAvailable (~xMB) x1 pass (exit=0, нет ошибок памяти)
+"""
 import json
 import re
 
@@ -42,7 +46,6 @@ def _assert_no_errors(errors: list[str], context: str = "") -> None:
 
 
 def _precheck(jump, host: str, target_name: str) -> None:
-
     with allure.step("Precheck: доступность хоста"):
         assert_host_reachable(jump, host, timeout=10, target_name=target_name)
 

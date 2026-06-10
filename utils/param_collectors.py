@@ -1,4 +1,4 @@
-from utils.load.config_loader import RESERVED_SSH_KEYS
+from utils.config_loader import RESERVED_SSH_KEYS
 from utils.targets import ssh_targets, get_all_targets
 from utils.logger import logger
 
