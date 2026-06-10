@@ -1,22 +1,3 @@
-"""
-Connectivity smoke-тест: LTE USB-модемы определились как физические устройства.
-
-Таргеты: секции host.yaml, у которых в интерфейсах есть интерфейс с "usb_modem" в имени.
-expected_modems вычисляется автоматически — сколько usb_modem* интерфейсов в этом таргете.
-
-Пример host.yaml:
-  ssh:
-    lte1:
-      host: 192.168.1.1
-      user: root
-      interfaces:
-        - name: usb_modem3
-          ifname: usb_modem3
-          mtu: 1500
-        - name: usb_modem4
-          ifname: usb_modem4
-          mtu: 1500
-"""
 
 import allure
 import pytest

@@ -16,7 +16,7 @@ __pycache__/
 
 allure-results/
 allure-report/
-
+update_files/
 *.log
 logs/
 

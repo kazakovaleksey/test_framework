@@ -83,17 +83,7 @@ def check_load_total(snapshots: list[dict],
                      workers: int | None = None,
                      nproc: int | None = None,
                      threshold: float | None = None) -> list[str]:
-    """
-    Проверяет нагрузку во время stress-ng.
 
-    Если переданы workers и nproc — порог рассчитывается динамически:
-      expected = (workers / nproc) * 100 * 0.8   (80% от теоретического максимума)
-
-    Это учитывает что total CPU = 1 воркер / N ядер.
-    Например: 1 воркер на 8 ядрах → ожидаем ≥ 10% (= 1/8 * 100 * 0.8).
-
-    Если workers/nproc не переданы — используется фиксированный threshold.
-    """
     usages = [
         s["usage"]["cpu"]
         for s in snapshots

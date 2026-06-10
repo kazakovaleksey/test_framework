@@ -1,15 +1,3 @@
-"""
-CPU smoke/sanity тесты.
-
-Precheck перед каждым тестом:
-  1. хост доступен (SSH) → assert_host_reachable → pytest.fail (красный)
-  2. stress-ng установлен → check_tool_available → pytest.skip (жёлтый)
-
-Исправления:
-  - check_load_total получает workers и nproc → порог динамический
-  - build_snapshots_html показывает Sample 1 как baseline (было пропущено)
-"""
-
 import json
 
 import allure
@@ -228,11 +216,6 @@ def test_cpu_full_load(jump, load_target_name, load_host, workers, timeout_sec):
                          ids=[f"w{w}_t{t}" for w, t in CPU_LOAD_CASES])
 
 def test_cpu_load_by_cores(jump, load_target_name, load_host, workers, timeout_sec):
-    """
-    Проверяет что stress-ng нагрузил ровно workers ядер.
-    Использует пиковую нагрузку по каждому ядру (per-core),
-    а не total — это правильно для данного теста.
-    """
     _precheck_with_stress(jump, load_host, load_target_name)
 
     pid_file  = None
@@ -324,7 +307,6 @@ def test_cpu_affinity(jump, load_target_name, load_host):
             snapshots = take_cpu_snapshots(jump, load_host, count=3, interval=2.0)
 
         with allure.step("Проверка affinity процесса (taskset -pc <pid>)"):
-            # pid_file → точный PID, не pgrep по имени
             taskset_out = get_process_affinity(jump, load_host, pid_file)
             logger.info(f"[{load_target_name}] taskset: {taskset_out}")
             allure.attach(
