@@ -10,7 +10,7 @@ Test test_usb_firmware_update	Прошивка firmware через USB  (вер�
   6.  Запустить picocom serial-лог на jump2
   7.  reboot loader на таргете (SSH оборвётся — это ожидаемо)
   8.  Ожидание loader mode через активный опрос upgrade_tool LD
-  9.1 upgrade_tool EF path/.img -> errasing finish
+  9.1 upgrade_tool EF path/.img -> erasing finish
   9.  upgrade_tool UF — прошивка (СРАЗУ после LD, без повторного LD)
   10. Ожидание подъёма таргета
   11. Остановка picocom, сбор лога
@@ -30,7 +30,7 @@ from utils.firmware.firmware_runner import (
     wait_for_loader,
     run_upgrade_tool_uf,
     wait_for_host_up,
-    SerialLogger,
+    SerialLogger, run_upgrade_tool_ef,
 )
 from utils.firmware.firmware_checks import (
     check_firmware_zip,
@@ -180,6 +180,22 @@ def test_usb_firmware_update(
                     f"[{firmware_target_name}] {exc}\n"
                     f"Проверьте: USB-кабель, reboot loader команда, loader_wait_sec"
                 )
+        with allure.step(f"upgrade_tool EF: стирание перед прошивкой {img_name}"):
+            ef_result = run_upgrade_tool_ef(
+                jump, tool_path, img_path,
+                sudo_password=sudo_password,
+            )
+            attach_upgrade_tool_output(asdict(ef_result), "upgrade_tool EF output")
+            logger.info(
+                f"[{firmware_target_name}] EF: "
+                f"exit={ef_result.exit_code}, success={ef_result.success}"
+            )
+            assert ef_result.success, (
+                f"[{firmware_target_name}] EF не удалась.\n"
+                f"exit={ef_result.exit_code}\n"
+                f"stdout: {ef_result.stdout[:500]}\n"
+                f"stderr: {ef_result.stderr[:200]}"
+            )
 
         # ------------------------------------------------------------------
         # 9. upgrade_tool UF — прошивка

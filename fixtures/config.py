@@ -59,26 +59,35 @@ def pytest_sessionfinish(session, exitstatus):
     from fixtures.iperf import _get_summary as _get_iperf_summary
     from fixtures.nvme import _get_nvme_summary
     from utils.iperf.iperf_report import build_summary_html
+    from utils.nvme.nvme_report import build_nvme_summary_html  # ← добавить
     from utils.logger import logger
 
-    device_id     = session.config.getoption("--device-id")
+    device_id = session.config.getoption("--device-id")
     iperf_summary = _get_iperf_summary(session)
-    nvme_summary  = _get_nvme_summary(session)
-
-    if not iperf_summary:
-        logger.info("iperf_summary пустой, файл не создаётся")
-        return
-
-    labelled_summary = {
-        f"[{device_id}] {key}": results
-        for key, results in iperf_summary.items()
-    }
+    nvme_summary = _get_nvme_summary(session)
 
     report_dir = Path(session.config.rootpath) / "report"
     report_dir.mkdir(parents=True, exist_ok=True)
 
-    report_path = report_dir / f"iperf_summary_{device_id}.html"
-    report_path.write_text(build_summary_html(labelled_summary), encoding="utf-8")
+    # ── iperf ──────────────────────────────────────────────────────────
+    if iperf_summary:
+        labelled = {
+            f"[{device_id}] {k}": v
+            for k, v in iperf_summary.items()
+        }
+        path = report_dir / f"iperf_summary_{device_id}.html"
+        path.write_text(build_summary_html(labelled), encoding="utf-8")
+        logger.info(f"iperf сводка: {path}")
+    else:
+        logger.info("iperf_summary пустой, файл не создаётся")
 
-    logger.info(f"Сводка сохранена: {report_path}")
-    logger.info(f"device_id={device_id}, summary_size={len(labelled_summary)}")
+    # ── nvme ───────────────────────────────────────────────────────────
+    if nvme_summary:
+        path = report_dir / f"nvme_summary_{device_id}.html"
+        path.write_text(
+            build_nvme_summary_html(nvme_summary, device_id),
+            encoding="utf-8",
+        )
+        logger.info(f"nvme сводка: {path}")
+    else:
+        logger.info("nvme_summary пустой, файл не создаётся")

@@ -64,7 +64,7 @@ class UnameResult:
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
+ERASING_FINISH_RE = re.compile(r"upgrade_tool\s+EF\s+.*->\s*erasing finish", re.I)
 def q(value: str) -> str:
     """shlex.quote — безопасное экранирование аргумента для shell."""
     return shlex.quote(str(value))
@@ -602,10 +602,39 @@ def run_update_util(
     raw = (out + err).lower()
     bad = any(x in raw for x in ["error", "fail", "failed", "timeout", "panic"])
     success = code == 0 and not bad
-
     return {
         "success": success,
         "exit_code": code,
         "stdout": out,
         "stderr": err,
     }
+
+def run_upgrade_tool_ef(
+    jump,
+    tool_path: str,
+    img_path: str,
+    sudo_password: str | None = None,
+) -> UpgradeResult:
+    tool_dir = str(PurePosixPath(tool_path).parent)
+    inner_cmd = f"cd {q(tool_dir)} && {q(tool_path)} EF {q(img_path)}"
+    full_cmd = sudo_wrap(inner_cmd, sudo_password)
+
+    logger.info(f"  upgrade_tool EF: {img_path}")
+    code, out, err = run_on_jump(jump, full_cmd, timeout=1800)
+    raw = out + err
+    raw_l = raw.lower()
+
+    bad = any(x in raw_l for x in [
+        "creating comm object failed",
+        "segmentation fault",
+        "panic",
+        "timeout",
+    ])
+    allowed_fail = "test device fail" in raw_l
+    has_erasing_finish = bool(ERASING_FINISH_RE.search(raw))
+    success = not bad and (allowed_fail or has_erasing_finish)
+
+    logger.info(f"  EF exit={code}, success={success}")
+    logger.info(f"  EF вывод: {raw[:1000]}")
+
+    return UpgradeResult(code, out, err, success)
