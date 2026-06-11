@@ -1,10 +1,10 @@
 # verify_host_key: true  — включить проверку host key на таргетах (по умолчанию false)
 ssh:
   jump:
-    host: 10.109.0.243
+    host: 10.109.1.188  #192.168.1.189
     port: 22
     user: user
-    pass:
+    pass: "sdsda2020"
 
   lte1:
     host: 192.168.1.1
@@ -12,6 +12,7 @@ ssh:
     user: root
     pass:
     expected_cpu: 8
+    expected_LTE_modem: 2
     interfaces:
       - name: LTE_link1
         ifname: eth0

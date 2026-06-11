@@ -1,6 +1,5 @@
 """
 Формирование HTML-таблиц и вложений Allure для load-тестов.
-Не знает про pytest, пороги или SSH.
 """
 
 import json
@@ -77,14 +76,7 @@ def attach_cpu_info(info: dict) -> None:
 # ---------------------------------------------------------------------------
 
 def build_snapshots_html(snapshots: list[dict], title: str = "CPU utilization") -> str:
-    """
-    Строит HTML-таблицу снимков /proc/stat.
 
-    Первый снимок (usage=None) — baseline, он отображается как строка
-    с пометкой "baseline" вместо процентов.
-    Это объясняет почему Sample 1 не имеет цифр: он нужен только
-    как точка отсчёта для вычисления delta в Sample 2, 3, ...
-    """
     # Собираем все имена ядер из снимков с usage
     cores: list[str] = []
     for s in snapshots:

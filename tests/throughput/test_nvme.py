@@ -1,3 +1,6 @@
+'''
+test_nvme_write_speed	Скорость записи на NVMe через dd для 5 комбинаций (block×count×pattern) (Получен результат пропускной способности)
+'''
 import allure
 import pytest
 import statistics

@@ -1,0 +1,20 @@
+# Привязка по имени секции совпадает с host.yaml
+jump:
+  upgrade_tool_dir: "/home/user/upgrade_tool"   # куда клонируем upgrade_tool
+  firmware_tmp_dir:  "/home/user/firmware_update"  # куда копируем и извлекаем прошивку
+
+
+lte1:
+  img_zip:          "update_files/update_lte.zip"   # локальный zip-архив
+  img_name:         "lte"                  # содержит имя .img внутри архива
+  serial_port:      "/dev/ttyUSB0"                    # порт picocom на jump
+  loader_wait_sec:  60                                # ждать после reboot loader
+  reboot_wait_sec:  90                                # ждать после прошивки
+  expected_version: "Linux cbu-board-lte 6.1.84-rockchip-standard #1 SMP Mon Jun  1 18:39:06 UTC 2026 aarch64 GNU/Linux"          # опционально
+
+#nvme1:
+#  img_zip:          "update_files/update_nvme.zip"
+#  img_name:         "nvme"
+#  serial_port:      "/dev/ttyUSB2"
+#  loader_wait_sec:  60
+#  reboot_wait_sec:  90

@@ -1,3 +1,6 @@
+'''
+test_iperf_jump_to_target	Пропускная способность между jump-хостом и таргетом через iperf3 (Получен результат пропускной способности)
+'''
 import allure
 
 from utils.iperf.iperf_runner import run_all

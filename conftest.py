@@ -1,5 +1,5 @@
 from utils.config_loader import load_config
-from utils.test_params import (
+from utils.param_collectors import (
     collect_ping_params,
     collect_iperf_pairs,
     collect_usb_modem_targets,
@@ -14,6 +14,7 @@ pytest_plugins = [
     "fixtures.nvme",
     "fixtures.load",
     "fixtures.lte",
+    "fixtures.firmware"
 ]
 
 

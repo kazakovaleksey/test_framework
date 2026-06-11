@@ -11,7 +11,7 @@ _CSS = """
           color: #e0e0e0; background: #1e1e2e; }
   h2    { color: #cdd6f4; margin-bottom: 10px;
           font-size: 14px; font-weight: normal; }
-  table { border-collapse: collapse; }
+  table { border-collapse: collapse; width: 100%; }
   th    { background: #313244; color: #cdd6f4; padding: 6px 14px;
           text-align: left; font-weight: normal; border: 1px solid #45475a; }
   td    { padding: 5px 14px; border: 1px solid #313244; }
@@ -25,70 +25,121 @@ _CSS = """
 """
 
 
-def _row(r: dict, target_name: str) -> str:
-    block = r.get("block", "?")
-    count = r.get("count", "?")
-    total_size = r.get("total_size_mb", "?")
-    data_pattern = r.get("data_pattern", "?")
-    expected_speed = r.get("expected_speed", "?")
-    repeat = r.get("repeat", "?")
-
-    actual_speed = r.get("actual_speed_mbps")
-    actual_speed_str = f"{actual_speed:.2f}" if actual_speed else "&mdash;"
-
+def _status(r: dict) -> tuple[str, str]:
     if not r.get("success", False):
-        status_cls, status_txt = "fail", "FAIL"
-    elif not r.get("threshold_passed", False):  # ← проверь threshold_passed (по умолчанию False)
-        status_cls, status_txt = "warn", "THRESHOLD"
-    else:
-        status_cls, status_txt = "ok", "OK"
+        return "fail", "FAIL"
+    if not r.get("threshold_passed", False):
+        return "warn", "THRESHOLD"
+    return "ok", "OK"
+
+
+def _row(r: dict, target_name: str) -> str:
+    actual_speed = r.get("actual_speed_mbps")
+    speed_str    = f"{actual_speed:.2f}" if actual_speed else "&mdash;"
+    cls, txt     = _status(r)
+    total        = r.get("total_size_mb", "?")
+    total_str    = f"{total:.0f}" if isinstance(total, float) else str(total)
 
     return (
         f"<tr>"
         f"<td>{target_name}</td>"
-        f"<td>{block}</td>"
-        f"<td>{count}</td>"
-        f"<td>{total_size}</td>"
-        f"<td>{expected_speed}</td>"
-        f"<td>{repeat}</td>"
-        f"<td>{data_pattern}</td>"
-        f"<td class='num'>{actual_speed_str}</td>"
-        f"<td class='status {status_cls}'>{status_txt}</td>"
+        f"<td>{r.get('block', '?')}</td>"
+        f"<td>{r.get('count', '?')}</td>"
+        f"<td class='num'>{total_str}</td>"
+        f"<td>{r.get('expected_speed', '?')}</td>"
+        f"<td>{r.get('repeat', '?')}</td>"
+        f"<td>{r.get('data_pattern', '?')}</td>"
+        f"<td class='num'>{speed_str}</td>"
+        f"<td class='status {cls}'>{txt}</td>"
         f"</tr>"
     )
 
 
-def build_nvme_html(results: list[dict], target_name: str) -> str:
-    headers = [
-        "nvme_target", "block", "count", "total(MB)",
-        "expected_speed", "repeat", "pattern",
-        "actual speed (Mbps)", "Статус"
-    ]
-    rows = "".join(_row(r, target_name) for r in results)
-    return _wrap_html(f"NVMe dd: {target_name}", rows, headers)
+def _summary_row(target_name: str, entry: dict) -> str:
+    """
+    Одна строка сводной таблицы.
+    entry — элемент nvme_summary[target_name]: dict с block, count,
+    total_size_mb, expected_speed, repeat, data_pattern, avg_speed_mbps, results.
+    """
+    avg      = entry.get("avg_speed_mbps")
+    avg_str  = f"{avg:.2f}" if avg is not None else "&mdash;"
+    total    = entry.get("total_size_mb", "?")
+    total_str = f"{total:.0f}" if isinstance(total, float) else str(total)
+
+    # Определяем статус по всем повторениям
+    results = entry.get("results", [])
+    if any(not r.get("success", False) for r in results):
+        cls, txt = "fail", "FAIL"
+    elif any(not r.get("threshold_passed", False) for r in results):
+        cls, txt = "warn", "THRESHOLD"
+    elif results:
+        cls, txt = "ok", "OK"
+    else:
+        cls, txt = "dim", "—"
+
+    return (
+        f"<tr>"
+        f"<td>{target_name}</td>"
+        f"<td>{entry.get('block', '?')}</td>"
+        f"<td>{entry.get('count', '?')}</td>"
+        f"<td class='num'>{total_str}</td>"
+        f"<td>{entry.get('expected_speed', '?')}</td>"
+        f"<td>{entry.get('repeat', '?')}</td>"
+        f"<td>{entry.get('data_pattern', '?')}</td>"
+        f"<td class='num'>{avg_str}</td>"
+        f"<td class='status {cls}'>{txt}</td>"
+        f"</tr>"
+    )
 
 
-def _wrap_html(title: str, rows: str, headers: list) -> str:
-    """Генерирует HTML с динамическими заголовками."""
-    header_rows = "".join(f"<th>{h}</th>" for h in headers)
+def _wrap_html(title: str, rows: str, headers: list[str]) -> str:
+    header_cells = "".join(f"<th>{h}</th>" for h in headers)
     return (
         f"<!DOCTYPE html><html lang='ru'>"
         f"<head><meta charset='utf-8'><style>{_CSS}</style></head>"
         f"<body><h2>{title}</h2>"
-        f"<table>"
-        f"<thead>"
-        f"<tr>{header_rows}</tr>"
-        f"</thead>"
-        f"<tbody>{rows}</tbody>"
-        f"</table></body></html>"
+        f"<table><thead><tr>{header_cells}</tr></thead>"
+        f"<tbody>{rows}</tbody></table>"
+        f"</body></html>"
     )
 
 
+_HEADERS = [
+    "target", "block", "count", "total(MB)",
+    "expected", "repeat", "pattern",
+    "avg Mbps", "status",
+]
 
+
+def build_nvme_html(results: list[dict], target_name: str) -> str:
+    """HTML для одного теста (attach внутри теста)."""
+    rows = "".join(_row(r, target_name) for r in results)
+    return _wrap_html(f"NVMe dd: {target_name}", rows, _HEADERS)
+
+
+def build_nvme_summary_html(
+    nvme_summary: dict[str, list[dict]],
+    device_id: str = "",
+) -> str:
+    """
+    Сводная HTML-таблица по всем таргетам и всем кейсам.
+    nvme_summary = { target_name: [ {block, count, ..., avg_speed_mbps, results}, ... ] }
+    Каждый элемент списка — один параметрический кейс (одна строка NVME_CASES).
+    """
+    rows = ""
+    for target_name, entries in nvme_summary.items():
+        for entry in entries:
+            rows += _summary_row(target_name, entry)
+
+    title = f"NVMe сводка"
+    if device_id:
+        title += f" [{device_id}]"
+
+    return _wrap_html(title, rows, _HEADERS)
 
 
 def attach_nvme_pair(results: list[dict], target_name: str) -> None:
-    """Прикрепляет HTML-таблицу и JSON к Allure."""
+    """Прикрепляет HTML-таблицу и JSON к Allure (вызывается из теста)."""
     allure.attach(
         body=build_nvme_html(results, target_name),
         name=f"NVMe dd: {target_name}",

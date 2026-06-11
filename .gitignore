@@ -16,7 +16,7 @@ __pycache__/
 
 allure-results/
 allure-report/
-
+update_files/
 *.log
 logs/
 
@@ -36,3 +36,4 @@ desktop.ini
 *.local.yml
 config.local.yaml.continue/
 .continue/
+Linux_Upgrade_Tool/

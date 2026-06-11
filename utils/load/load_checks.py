@@ -4,11 +4,11 @@
 """
 
 THRESHOLDS = {
-    "idle_max_total_pct":     10.0,
-    "load_min_total_pct":     70.0,   # используется только если nproc не передан
-    "active_core_min_pct":    60.0,
-    "affinity_allowed_pct":   70.0,
-    "affinity_other_max_pct": 30.0,
+    "idle_max_total_pct":     10.0,   # в idle CPU не должен быть > 10%
+    "load_min_total_pct":     70.0,   # при нагрузке CPU должен быть >= 70%
+    "active_core_min_pct":    60.0,   # активное ядро должно быть нагружено >= 60%
+    "affinity_allowed_pct":   70.0,   # ядро с affinity должно быть >= 70%
+    "affinity_other_max_pct": 30.0,   # другие ядра не должны быть > 30%
 }
 
 _MEMTESTER_EXIT_REASONS: dict[int, str] = {
@@ -83,17 +83,7 @@ def check_load_total(snapshots: list[dict],
                      workers: int | None = None,
                      nproc: int | None = None,
                      threshold: float | None = None) -> list[str]:
-    """
-    Проверяет нагрузку во время stress-ng.
 
-    Если переданы workers и nproc — порог рассчитывается динамически:
-      expected = (workers / nproc) * 100 * 0.8   (80% от теоретического максимума)
-
-    Это учитывает что total CPU = 1 воркер / N ядер.
-    Например: 1 воркер на 8 ядрах → ожидаем ≥ 10% (= 1/8 * 100 * 0.8).
-
-    Если workers/nproc не переданы — используется фиксированный threshold.
-    """
     usages = [
         s["usage"]["cpu"]
         for s in snapshots

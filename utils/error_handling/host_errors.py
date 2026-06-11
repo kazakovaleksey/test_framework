@@ -73,13 +73,18 @@ def assert_host_reachable(
     target_ssh=None,
     target_name: str = "",
 ):
+    SSH_OPTS = (
+        "-o ConnectTimeout=5 "
+        "-o StrictHostKeyChecking=no "
+        "-o UserKnownHostsFile=/dev/null"
+    )
     """
     Проверяет, что хост доступен.
     Если недоступен — падает с fail_host_error.
     jump.run возвращает (code, out, err).
     """
     try:
-        code, out, err = jump.run(f"ssh root@{host} 'echo alive'", timeout=timeout)
+        code, out, err = jump.run(f"ssh {SSH_OPTS} root@{host} 'echo alive'", timeout=timeout)
     except SSHException as exc:
         fail_host_error(
             host,
