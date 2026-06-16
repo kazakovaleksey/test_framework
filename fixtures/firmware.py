@@ -4,7 +4,7 @@ from utils.firmware.firmware_config import (
     load_firmware_config,
     get_firmware_targets,
     get_upgrade_tool_dir,
-    get_firmware_tmp_dir
+    get_firmware_tmp_dir,
 )
 from clients.ssh_client import SSHClient
 

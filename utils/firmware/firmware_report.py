@@ -1,19 +1,64 @@
 import json
+from dataclasses import asdict
+
 import allure
 
+from utils.firmware.models import (
+    ToolCheckResult,
+    UpgradeResult,
+    HostUpResult,
+    UnameResult,
+    ZipCheckResult,
+)
 
-def attach_uname(uname_info: dict, label: str = "uname") -> None:
+
+def _attach_json(data: dict, name: str) -> None:
     allure.attach(
-        body=uname_info.get("raw", "(нет данных)"),
+        body=json.dumps(
+            data,
+            indent=2,
+            ensure_ascii=False,
+        ),
+        name=name,
+        attachment_type=allure.attachment_type.JSON,
+    )
+
+
+def attach_uname(
+    result: UnameResult,
+    label: str = "uname",
+) -> None:
+    allure.attach(
+        body=result.raw or "(нет данных)",
         name=label,
         attachment_type=allure.attachment_type.TEXT,
     )
 
 
-def attach_upgrade_tool_output(result: dict, name: str) -> None:
-    stdout = result.get("stdout", "") or ""
-    stderr = result.get("stderr", "") or ""
-    body = "\n".join(part for part in [stdout, stderr] if part).strip()
+def attach_tool_info(result: ToolCheckResult) -> None:
+    allure.attach(
+        f"tool_path: {result.tool_path}\n"
+        f"available: {result.available}\n"
+        f"cloned: {result.cloned}\n"
+        f"error: {result.error}",
+        name="Tool info",
+        attachment_type=allure.attachment_type.TEXT,
+    )
+
+
+def attach_upgrade_tool_output(
+    result: UpgradeResult,
+    name: str,
+) -> None:
+    body = "\n".join(
+        part
+        for part in (
+            result.stdout,
+            result.stderr,
+        )
+        if part
+    ).strip()
+
     allure.attach(
         body=body or "(нет вывода)",
         name=name,
@@ -21,35 +66,25 @@ def attach_upgrade_tool_output(result: dict, name: str) -> None:
     )
 
 
-def attach_zip_info(zip_info: dict) -> None:
-    allure.attach(
-        body=json.dumps(
-            {
-                "valid": zip_info.get("valid"),
-                "img_found": zip_info.get("img_found"),
-                "members": zip_info.get("members", []),
-                "error": zip_info.get("error"),
-            },
-            indent=2,
-            ensure_ascii=False,
-        ),
-        name="Firmware ZIP info",
-        attachment_type=allure.attachment_type.JSON,
+def attach_host_up(
+    result: HostUpResult,
+) -> None:
+    _attach_json(
+        asdict(result),
+        "host up",
     )
 
 
-def attach_tool_info(tool_info: dict) -> None:
-    allure.attach(
-        body=json.dumps(tool_info, indent=2, ensure_ascii=False),
-        name="upgrade_tool info",
-        attachment_type=allure.attachment_type.JSON,
-    )
-
-
-def attach_serial_log(lines: list[str], warnings: list[str] | None = None) -> None:
+def attach_serial_log(
+    lines: list[str],
+    warnings: list[str] | None = None,
+) -> None:
     body = "\n".join(lines) if lines else "(нет serial-лога)"
+
     if warnings:
-        body += "\n\nWarnings:\n" + "\n".join(warnings)
+        body += "\n\nWarnings:\n"
+        body += "\n".join(warnings)
+
     allure.attach(
         body=body,
         name="serial log",
@@ -57,25 +92,19 @@ def attach_serial_log(lines: list[str], warnings: list[str] | None = None) -> No
     )
 
 
-def attach_host_up(up_info: dict) -> None:
-    allure.attach(
-        body=json.dumps(up_info, indent=2, ensure_ascii=False),
-        name="host up",
-        attachment_type=allure.attachment_type.JSON,
-    )
-
-
 def attach_version_summary(
-    uname_before: dict,
-    uname_after: dict,
+    uname_before: UnameResult | None,
+    uname_after: UnameResult,
     expected_version: str | None,
 ) -> None:
     body = (
-        f"Before: {uname_before.get('raw', '')}\n"
-        f"After: {uname_after.get('raw', '')}"
+        f"Before: {uname_before.raw if uname_before else ''}\n"
+        f"After: {uname_after.raw}"
     )
+
     if expected_version:
         body += f"\nExpected: {expected_version}"
+
     allure.attach(
         body=body,
         name="version summary",
@@ -83,14 +112,29 @@ def attach_version_summary(
     )
 
 
-def attach_update_util_output(result: dict, name: str) -> None:
-    """Прикрепляет вывод update_util в Allure."""
-    stdout = result.get("stdout", "") or ""
-    stderr = result.get("stderr", "") or ""
-    body = "\n".join(part for part in [stdout, stderr] if part).strip()
+def attach_zip_info(zip_info: ZipCheckResult) -> None:
+    allure.attach(
+        f"valid: {zip_info.valid}\n"
+        f"img_found: {zip_info.img_found}\n"
+        f"members count: {len(zip_info.members)}\n"
+        f"error: {zip_info.error}",
+        name="ZIP info",
+        attachment_type=allure.attachment_type.TEXT,
+    )
+
+def attach_update_util_output(
+    result: UpgradeResult,
+    name: str = "update_util output",
+) -> None:
+    body = (
+        f"exit_code: {result.exit_code}\n"
+        f"success: {result.success}\n"
+        f"stdout:\n{result.stdout or '(нет stdout)'}\n"
+        f"stderr:\n{result.stderr or '(нет stderr)'}"
+    )
 
     allure.attach(
-        body=body or "(нет вывода)",
+        body=body,
         name=name,
         attachment_type=allure.attachment_type.TEXT,
     )

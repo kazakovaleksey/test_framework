@@ -3,6 +3,7 @@ from utils.firmware.upgrade_tool import (
     wait_for_loader,
     run_upgrade_tool_ef,
     run_upgrade_tool_uf,
+    run_update_util
 )
 
 from utils.firmware.extraction import (
@@ -17,5 +18,5 @@ from utils.firmware.target import (
 
 from utils.firmware.serial_logger import (
     SerialLogger,
-    ERASING_FINISH_RE,
+
 )

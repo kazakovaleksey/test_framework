@@ -1,72 +1,94 @@
-"""
-Проверка результатов firmware update.
-Не знает про pytest, Allure или SSH.
-"""
+# utils/firmware/checks.py
 
 from pathlib import Path
 import zipfile
 
+from utils.firmware.models import (
+    ZipCheckResult,
+    UnameResult,
+    UpgradeResult,
+)
 
-def check_firmware_zip(zip_path: str, img_name: str) -> dict:
+
+def check_firmware_zip(
+    zip_path: str,
+    img_name: str,
+) -> ZipCheckResult:
+
     p = Path(zip_path)
+
     if not p.exists():
-        return {
-            "valid": False, "img_found": False,
-            "members": [], "error": f"Файл не найден: {zip_path}",
-        }
+        return ZipCheckResult(
+            valid=False,
+            img_found=False,
+            members=[],
+            error=f"Файл не найден: {zip_path}",
+        )
+
     try:
         with zipfile.ZipFile(zip_path) as zf:
             members = zf.namelist()
+
             img_found = any(
-                img_name.lower() in name.lower() and ".tar.zst" in name.lower()
-                for name in members
+                img_name.lower() in member.lower()
+                and ".tar.zst" in member.lower()
+                for member in members
             )
-            return {
-                "valid": True, "img_found": img_found,
-                "members": members,
-                "error": None if img_found else (
+
+            return ZipCheckResult(
+                valid=True,
+                img_found=img_found,
+                members=members,
+                error=None if img_found else (
                     f"Файл с '{img_name}' и '.tar.zst' не найден в .zip"
                 ),
-            }
+            )
+
     except zipfile.BadZipFile as exc:
-        return {
-            "valid": False, "img_found": False,
-            "members": [], "error": f"Повреждённый .zip: {exc}",
-        }
+        return ZipCheckResult(
+            valid=False,
+            img_found=False,
+            members=[],
+            error=f"Повреждённый .zip: {exc}",
+        )
 
 
 def check_version(
-    uname_before_raw: str | None,
-    uname_after_raw: str,
+    uname_before: UnameResult | None,
+    uname_after: UnameResult,
     expected_version: str | None,
 ) -> list[str]:
-    """
-    Принимает raw-строки uname (не dict и не dataclass).
-    Тест передаёт: uname_before.raw, uname_after.raw, expected_version.
-    """
-    if not uname_after_raw:
-        return ["uname -a после прошивки вернул пустой вывод"]
+
+    if not uname_after.raw:
+        return [
+            "uname -a после прошивки вернул пустой вывод"
+        ]
 
     if expected_version:
-        if expected_version not in uname_after_raw:
+        if expected_version not in uname_after.raw:
             return [
                 f"Ожидаемая версия '{expected_version}' "
-                f"не найдена в uname:\n{uname_after_raw}"
+                f"не найдена в uname:\n"
+                f"{uname_after.raw}"
             ]
         return []
 
-    # expected_version не задан — проверяем что версия изменилась
-    if uname_before_raw and uname_after_raw == uname_before_raw:
-        return [f"Версия после прошивки не изменилась:\n{uname_after_raw}"]
+    if (
+        uname_before is not None
+        and uname_after.raw == uname_before.raw
+    ):
+        return [
+            f"Версия после прошивки не изменилась:\n"
+            f"{uname_after.raw}"
+        ]
 
     return []
 
 
-def check_serial_log(lines: list[str]) -> list[str]:
-    """
-    Ищет критические ошибки в serial-логе.
-    Паттерны точечные чтобы избежать ложных срабатываний на "error: -22" и т.п.
-    """
+def check_serial_log(
+    lines: list[str],
+) -> list[str]:
+
     patterns = (
         "kernel panic",
         "oops:",
@@ -76,25 +98,27 @@ def check_serial_log(lines: list[str]) -> list[str]:
         "rcu_sched",
         "out of memory",
     )
+
     return [
-        line for line in lines
-        if any(p in line.lower() for p in patterns)
+        line
+        for line in lines
+        if any(
+            pattern in line.lower()
+            for pattern in patterns
+        )
     ]
 
 
-def check_update_util(update_result: dict) -> list[str]:
-    """Проверяет результат update_util update."""
+def check_update_util(result: UpgradeResult) -> list[str]:
     errors = []
 
-    code = update_result.get("exit_code")
-    if code != 0:
-        errors.append(f"update_util exit_code != 0: {code}")
+    raw = f"{result.stdout or ''}\n{result.stderr or ''}".lower()
 
-    if not update_result.get("success"):
-        errors.append("update_util success == False")
+    if result.exit_code != 0:
+        errors.append(f"update_util exit={result.exit_code}")
 
-    stdout = update_result.get("stdout", "")
-    if code == 0 and not stdout.strip():
-        errors.append("update_util exit=0 но stdout пустой")
+    fatal = ["error", "fail", "failed", "panic", "timeout"]
+    if any(x in raw for x in fatal):
+        errors.append("update_util содержит фатальную ошибку в выводе")
 
     return errors
