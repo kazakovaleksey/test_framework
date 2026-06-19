@@ -99,7 +99,7 @@ def test_cpu_cores_present(jump, load_target_name, load_host, request):
 
     expected_cpu = _get_expected_cpu(request)
     if expected_cpu is not None:
-        with allure.step(f"Проверка: CPU == {expected_cpu} (из конфига)"):
+        with allure.step(f"Проверка: CPU == {expected_cpu}"):
             _assert_no_errors(check_cpu_count_expected(info, expected_cpu), "cpu_count")
     else:
         logger.info(f"[{load_target_name}] expected_cpu не задан, пропускаем проверку счётчика")

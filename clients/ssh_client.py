@@ -11,8 +11,6 @@ SSH_TEST_OPTS = (
 
 
 class SSHClient:
-    """SSH-сессия (jump или таргет). run() — команда на этом хосте."""
-
     def __init__(
             self,
             *,

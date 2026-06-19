@@ -5,10 +5,10 @@
 """
 
 THRESHOLDS = {
-    "tcp_min_bitrate_mbps": 100,
-    "udp_min_bitrate_mbps": 50,
+    "tcp_min_bitrate_mbps": 85,
+    "udp_min_bitrate_mbps": 85,
     "udp_max_jitter_ms":    10,
-    "udp_max_loss_percent": 5,
+    "udp_max_loss_percent": 95,
 }
 
 

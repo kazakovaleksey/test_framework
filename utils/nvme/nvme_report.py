@@ -34,11 +34,11 @@ def _status(r: dict) -> tuple[str, str]:
 
 
 def _row(r: dict, target_name: str) -> str:
-    actual_speed = r.get("actual_speed_mbps")
-    speed_str    = f"{actual_speed:.2f}" if actual_speed else "&mdash;"
-    cls, txt     = _status(r)
-    total        = r.get("total_size_mb", "?")
-    total_str    = f"{total:.0f}" if isinstance(total, float) else str(total)
+    actual_speed = r.get("actual_speed_mbs")
+    speed_str = f"{actual_speed:.2f}" if actual_speed is not None else "&mdash;"
+    cls, txt = _status(r)
+    total = r.get("total_size_mb", "?")
+    total_str = f"{total:.0f}" if isinstance(total, float) else str(total)
 
     return (
         f"<tr>"
@@ -59,19 +59,18 @@ def _summary_row(target_name: str, entry: dict) -> str:
     """
     Одна строка сводной таблицы.
     entry — элемент nvme_summary[target_name]: dict с block, count,
-    total_size_mb, expected_speed, repeat, data_pattern, avg_speed_mbps, results.
+    total_size_mb, expected_speed, repeat, data_pattern, avg_speed_mbs, results.
     """
-    avg      = entry.get("avg_speed_mbps")
-    avg_str  = f"{avg:.2f}" if avg is not None else "&mdash;"
-    total    = entry.get("total_size_mb", "?")
+    avg = entry.get("avg_speed_mbs")
+    avg_str = f"{avg:.2f}" if avg is not None else "&mdash;"
+    total = entry.get("total_size_mb", "?")
     total_str = f"{total:.0f}" if isinstance(total, float) else str(total)
 
-    # Определяем статус по всем повторениям
     results = entry.get("results", [])
     if any(not r.get("success", False) for r in results):
         cls, txt = "fail", "FAIL"
     elif any(not r.get("threshold_passed", False) for r in results):
-        cls, txt = "warn", "THRESHOLD"
+        cls, txt = "warn", "WARNING"
     elif results:
         cls, txt = "ok", "OK"
     else:
@@ -107,7 +106,7 @@ def _wrap_html(title: str, rows: str, headers: list[str]) -> str:
 _HEADERS = [
     "target", "block", "count", "total(MB)",
     "expected", "repeat", "pattern",
-    "avg Mbps", "status",
+    "avg MB/s", "status",
 ]
 
 
@@ -123,7 +122,7 @@ def build_nvme_summary_html(
 ) -> str:
     """
     Сводная HTML-таблица по всем таргетам и всем кейсам.
-    nvme_summary = { target_name: [ {block, count, ..., avg_speed_mbps, results}, ... ] }
+    nvme_summary = { target_name: [ {block, count, ..., avg_speed_mbs, results}, ... ] }
     Каждый элемент списка — один параметрический кейс (одна строка NVME_CASES).
     """
     rows = ""
@@ -131,7 +130,7 @@ def build_nvme_summary_html(
         for entry in entries:
             rows += _summary_row(target_name, entry)
 
-    title = f"NVMe сводка"
+    title = "NVMe сводка"
     if device_id:
         title += f" [{device_id}]"
 

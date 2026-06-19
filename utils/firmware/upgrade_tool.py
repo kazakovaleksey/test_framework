@@ -282,30 +282,18 @@ def run_update_util(jump, host: str, sudo_password: str | None = None) -> Upgrad
         success=(code == 0),
     )
 
-def scp_to_target(
-    jump,
-    source_path: str,
-    host: str,
-    remote_path: str,
-    sudo_password: str | None = None,
-) -> dict:
-    """Копирует файл через scp на таргет."""
-    if sudo_password:
-        cmd = (
-            f"echo {q(sudo_password)} | sudo -S scp "
-            f"-o StrictHostKeyChecking=no {q(source_path)} "
-            f"root@{q(host)}:{q(remote_path)}"
-        )
-    else:
-        cmd = (
-            f"scp -o StrictHostKeyChecking=no "
-            f"{q(source_path)} root@{q(host)}:{q(remote_path)}"
-        )
-
+def scp_to_target(jump, source_path: str, host: str, remote_path: str) -> dict:
+    cmd = (
+        f"scp -o BatchMode=yes "
+        f"-o ConnectTimeout=20 "
+        f"-o StrictHostKeyChecking=no "
+        f"-o UserKnownHostsFile=/dev/null "
+        f"{q(source_path)} root@{q(host)}:{q(remote_path)}"
+    )
     code, out, err = run_on_jump(jump, cmd, timeout=60)
     return {
         "success": code == 0,
         "exit_code": code,
-        "output": out + err,
+        "output": (out + err).strip(),
     }
 

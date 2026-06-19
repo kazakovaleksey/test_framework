@@ -20,8 +20,8 @@ def test_iperf_between_hosts(jump, server_name, client_name,
     между двумя хостами через jump.
     """
     server_cfg, client_cfg = iperf_hosts
-    server_ip   = iperf_server
-    client_ip   = client_cfg["host"]
+    server_ip = iperf_server
+    client_ip = client_cfg["host"]
     client_user = client_cfg.get("user", "root")
 
     logger.info("=" * 60)

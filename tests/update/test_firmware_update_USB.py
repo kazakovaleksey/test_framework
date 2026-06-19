@@ -195,6 +195,23 @@ def test_usb_firmware_update(
                 f"stderr: {ef_result.stderr[:200]}"
             )
 
+        with allure.step(f"upgrade_tool EF: стирание вторая попытка {img_name}"):
+            ef_result = run_upgrade_tool_ef(
+                jump, tool_path, img_path,
+                sudo_password=sudo_password,
+            )
+            attach_upgrade_tool_output(ef_result, "upgrade_tool EF output")
+            logger.info(
+                f"[{firmware_target_name}] EF: "
+                f"exit={ef_result.exit_code} success={ef_result.success}"
+            )
+            assert ef_result.success, (
+                f"[{firmware_target_name}] EF завершился с ошибкой.\n"
+                f"exit={ef_result.exit_code}\n"
+                f"stdout: {ef_result.stdout[:500]}\n"
+                f"stderr: {ef_result.stderr[:200]}"
+            )
+
         # ------------------------------------------------------------------
         # 10. upgrade_tool UF — прошивка
         # ------------------------------------------------------------------

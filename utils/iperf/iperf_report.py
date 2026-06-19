@@ -52,7 +52,7 @@ def _row(r: dict, pair_label: str | None = None) -> str:
     if not r.get("success", False):
         status_cls, status_txt = "fail", "FAIL"
     elif not r.get("threshold_passed", True):
-        status_cls, status_txt = "warn", "THRESHOLD"
+        status_cls, status_txt = "warn", "WARNING"
     else:
         status_cls, status_txt = "ok", "OK"
 

@@ -7,6 +7,8 @@
   - клиент запускается на самом jump (jump.run)
 """
 
+from __future__ import annotations
+
 import json
 import time
 
@@ -14,180 +16,355 @@ from utils.logger import logger
 
 TEST_DURATION = 10
 
-TEST_MATRIX = [
-    ("TCP", False, "TCP прямой поток (клиент -> сервер)"),
-    ("TCP", True,  "TCP обратный поток (сервер -> клиент)"),
-    ("UDP", False, "UDP прямой поток (клиент -> сервер)"),
-    ("UDP", True,  "UDP обратный поток (сервер -> клиент)"),
-]
+TEST_MATRIX = (
+    ("TCP", False),
+    ("TCP", True),
+    ("UDP", False),
+    ("UDP", True),
+)
 
 
-def start_iperf_server(jump, server_ip: str, server_user: str,
-                       pid_file: str, log_file: str) -> None:
+def start_iperf_server(
+    jump,
+    server_ip: str,
+    server_user: str,
+    pid_file: str,
+    log_file: str,
+) -> None:
     """
-    Запускает iperf3-сервер на удалённом хосте через jump (ssh).
-    Бросает RuntimeError если сервер не поднялся.
+    Запускает iperf3-сервер на удалённом хосте через jump.
     """
-    jump.run(f"ssh {server_user}@{server_ip} 'pkill -f iperf3; rm -f {pid_file}'")
+
+    logger.info(f"Запуск iperf3 сервера на {server_ip}")
+
+    jump.run(
+        f"ssh {server_user}@{server_ip} "
+        f"'if [ -f {pid_file} ]; then "
+        f"kill $(cat {pid_file}) 2>/dev/null || true; "
+        f"rm -f {pid_file}; "
+        f"fi'"
+    )
+
     time.sleep(1)
 
-    code, out, _ = jump.run(
+    code, _, stderr = jump.run(
         f"ssh {server_user}@{server_ip} "
-        f"'iperf3 -s -D --pidfile {pid_file} --logfile {log_file}'"
+        f"'iperf3 -s -D "
+        f"--pidfile {pid_file} "
+        f"--logfile {log_file}'"
     )
 
     if code != 0:
-        code, out, _ = jump.run(
-            f"ssh {server_user}@{server_ip} "
-            f"'nohup iperf3 -s > {log_file} 2>&1 & echo $!'"
+        raise RuntimeError(
+            f"Не удалось запустить iperf3 сервер на {server_ip}: {stderr}"
         )
-        if code == 0 and out.strip().isdigit():
-            jump.run(
-                f"ssh {server_user}@{server_ip} 'echo {out.strip()} > {pid_file}'"
-            )
 
     time.sleep(2)
 
     check_code, _, _ = jump.run(
-        f"ssh {server_user}@{server_ip} 'pgrep -f iperf3'"
+        f"ssh {server_user}@{server_ip} "
+        f"'test -f {pid_file} && kill -0 $(cat {pid_file})'"
     )
+
     if check_code != 0:
-        raise RuntimeError(f"Сервер iperf3 на {server_ip} не запустился")
+        raise RuntimeError(
+            f"Сервер iperf3 на {server_ip} не запустился"
+        )
 
-    logger.info(f"  Сервер iperf3 запущен на {server_ip}")
+    logger.info(f"Сервер iperf3 запущен на {server_ip}")
 
 
-def stop_iperf_server(jump, server_ip: str, server_user: str,
-                      pid_file: str) -> None:
-    """Останавливает iperf3-сервер и удаляет pidfile."""
+def stop_iperf_server(
+    jump,
+    server_ip: str,
+    server_user: str,
+    pid_file: str,
+) -> None:
+    """
+    Останавливает iperf3-сервер.
+    """
+
     jump.run(
         f"ssh {server_user}@{server_ip} "
-        f"'pkill -F {pid_file} 2>/dev/null || pkill -f iperf3'"
+        f"'if [ -f {pid_file} ]; then "
+        f"kill $(cat {pid_file}) 2>/dev/null || true; "
+        f"rm -f {pid_file}; "
+        f"fi'"
     )
-    jump.run(f"ssh {server_user}@{server_ip} 'rm -f {pid_file}'")
-    logger.info(f"  Сервер iperf3 остановлен на {server_ip}")
+
+    logger.info(f"Сервер iperf3 остановлен на {server_ip}")
 
 
-def run_single(jump, protocol: str, reverse: bool,
-               server_ip: str,
-               server_name: str, client_name: str,
-               client_ip: str, client_user: str,
-               duration: int = TEST_DURATION,
-               client_on_remote: bool = False) -> dict:
-    """Выполняет один iperf3-прогон."""
+def run_single(
+    jump,
+    protocol: str,
+    reverse: bool,
+    server_ip: str,
+    server_name: str,
+    client_name: str,
+    client_ip: str,
+    client_user: str,
+    duration: int = TEST_DURATION,
+    client_on_remote: bool = False,
+    client_bind_ip: str | None = None,
+) -> dict:
+    """
+    Запускает один iperf3 тест.
+    """
 
-    if client_on_remote:
-        cmd = f"ssh {client_user}@{client_ip} 'iperf3 -c {server_ip} -t {duration} -J -i 0"
-    else:
-        cmd = f"iperf3 -c {server_ip} -t {duration} -J -i 0"
+    bind_part = f" -B {client_bind_ip}" if client_bind_ip else ""
+
+    base_cmd = (
+        f"iperf3 -c {server_ip}"
+        f"{bind_part}"
+        f" -t {duration}"
+        f" -J"
+        f" -i 0"
+    )
 
     if protocol == "UDP":
-        cmd += " -u -b 1G"
+        base_cmd += " -u -b 1G"
+
     if reverse:
-        cmd += " -R"
+        base_cmd += " -R"
 
-    if client_on_remote:
-        cmd += "'"
+    cmd = (
+        f"ssh {client_user}@{client_ip} '{base_cmd}'"
+        if client_on_remote
+        else base_cmd
+    )
 
-    code, stdout, stderr = jump.run(cmd, timeout=duration + 30)
-
-    # sender/receiver = реальные имена хостов
     sender = server_name if reverse else client_name
     receiver = client_name if reverse else server_name
 
-    result: dict = {
+    result = {
         "protocol": protocol,
         "reverse": reverse,
         "sender": sender,
         "receiver": receiver,
-        "success": code == 0,
-        "error": stderr if code != 0 else None,
-
+        "success": False,
+        "error": None,
     }
 
-    if code != 0:
-        logger.error(f"  iperf3 завершился с ошибкой: {stderr[:200]}")
-        return result
+    logger.info(
+        f"run_single: protocol={protocol}, "
+        f"reverse={reverse}, "
+        f"server={server_name}({server_ip}), "
+        f"client={client_name}({client_ip}), "
+        f"remote_client={client_on_remote}, "
+        f"bind={client_bind_ip}"
+    )
+
+    logger.info(f"iperf3 cmd: {cmd}")
 
     try:
-        json_start = stdout.find('{')
-        if json_start == -1:
-            raise ValueError("JSON-вывод не найден")
-        end = json.loads(stdout[json_start:]).get("end", {})
-        _parse_metrics(result, protocol, reverse, end)
+        code, stdout, stderr = jump.run(
+            cmd,
+            timeout=duration + 30,
+        )
+
+        logger.info(f"iperf3 exit={code}")
+
+        if stdout:
+            logger.debug(stdout[:2000])
+
+        if stderr:
+            logger.debug(stderr[:2000])
+
+        if code != 0:
+            logger.error(
+                f"iperf3 FAILED\n"
+                f"cmd={cmd}\n"
+                f"exit={code}\n"
+                f"stdout:\n{stdout}\n"
+                f"stderr:\n{stderr}"
+            )
+
+            result["error"] = (
+                    stderr.strip()
+                    or stdout.strip()
+                    or f"iperf3 exited with code {code}"
+            )
+
+            return result
+
+        try:
+            data = json.loads(stdout)
+
+        except json.JSONDecodeError:
+            json_start = stdout.find("{")
+
+            if json_start == -1:
+                raise ValueError("JSON вывод iperf3 не найден")
+
+            data = json.loads(stdout[json_start:])
+
+        result["raw_json"] = data
+
+        end = data.get("end", {})
+
+        _parse_metrics(
+            result=result,
+            protocol=protocol,
+            reverse=reverse,
+            end=end,
+        )
+
+        result["success"] = True
+
+        _log_result(result)
+
+        return result
+
     except Exception as exc:
-        result["success"] = False
-        result["error"]   = f"Parse error: {exc}"
-        logger.error(f"  Ошибка парсинга: {exc}")
+        logger.exception(
+            f"Ошибка iperf3 "
+            f"{client_name}->{server_name}"
+        )
 
-    _log_result(result)
-    return result
+        result["error"] = f"{type(exc).__name__}: {exc}"
+
+        return result
 
 
-def run_all(jump, server_ip: str,
-            server_name: str, client_name: str,
-            client_ip: str, client_user: str,
-            duration: int = TEST_DURATION,
-            client_on_remote: bool = False) -> list[dict]:
-    """Прогоняет всю матрицу TCP/UDP x прямой/обратный."""
-    return [
-        run_single(
-            jump, protocol, reverse,
-            server_ip=server_ip,
-            server_name=server_name,
-            client_name=client_name,
-            client_ip=client_ip,
-            client_user=client_user,
-            duration=duration,
-            client_on_remote=client_on_remote)
-        for protocol, reverse, _ in TEST_MATRIX
-    ]
+def run_all(
+    jump,
+    server_ip: str,
+    server_name: str,
+    client_name: str,
+    client_ip: str,
+    client_user: str,
+    duration: int = TEST_DURATION,
+    client_on_remote: bool = False,
+    client_bind_ip: str | None = None,
+) -> list[dict]:
+    """
+    Запускает все комбинации тестов.
+    """
 
-# ---------------------------------------------------------------------------
-# Внутренние helpers
-# ---------------------------------------------------------------------------
+    results = []
 
-def _parse_metrics(result: dict, protocol: str, reverse: bool, end: dict) -> None:
+    for protocol, reverse in TEST_MATRIX:
+        results.append(
+            run_single(
+                jump=jump,
+                protocol=protocol,
+                reverse=reverse,
+                server_ip=server_ip,
+                server_name=server_name,
+                client_name=client_name,
+                client_ip=client_ip,
+                client_user=client_user,
+                duration=duration,
+                client_on_remote=client_on_remote,
+                client_bind_ip=client_bind_ip,
+            )
+        )
+
+    return results
+
+
+# ---------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------
+
+
+def _parse_metrics(
+    result: dict,
+    protocol: str,
+    reverse: bool,
+    end: dict,
+) -> None:
+    """
+    Извлекает метрики из JSON iperf3.
+    """
+
     if protocol == "TCP":
-        stream = end.get("sum_received" if reverse else "sum_sent")
+        stream = end.get(
+            "sum_received" if reverse else "sum_sent"
+        )
+
         if stream:
-            result["bitrate_mbps"] = stream["bits_per_second"] / 1e6
+            result["bitrate_mbps"] = (
+                stream["bits_per_second"] / 1e6
+            )
+
         sender = end.get("sum_sent")
+
         if sender:
-            result["retransmits"] = sender.get("retransmits", 0)
-    else:  # UDP
-        stream = None
+            result["retransmits"] = (
+                sender.get("retransmits", 0)
+            )
 
-        for key in ["sum_sent", "sum_received", "sum"]:
-            stream = end.get(key)
-            if stream and "bits_per_second" in stream:
-                break
+        return
 
-        if not stream:
-            streams = end.get("streams", [])
-            if streams and "udp" in streams[0]:
-                stream = streams[0]["udp"]
-                result["bitrate_mbps"] = stream.get("bits_per_second", 0) / 1e6
-                result["jitter_ms"]    = stream.get("jitter_ms", 0)
-                result["loss_percent"] = stream.get("lost_percent", 0)
-                return
+    stream = end.get(
+        "sum_received" if reverse else "sum_sent"
+    )
 
-        if stream:
-            result["bitrate_mbps"] = stream.get("bits_per_second", 0) / 1e6
-            result["jitter_ms"]    = stream.get("jitter_ms", 0)
-            lost  = stream.get("lost_packets", 0)
-            total = stream.get("packets", 0)
-            result["loss_percent"] = lost / total * 100 if total > 0 else 0
+    if not stream:
+        stream = end.get("sum")
+
+    if not stream:
+        streams = end.get("streams", [])
+
+        if streams and "udp" in streams[0]:
+            stream = streams[0]["udp"]
+
+    if not stream:
+        return
+
+    result["bitrate_mbps"] = (
+        stream.get("bits_per_second", 0) / 1e6
+    )
+
+    result["jitter_ms"] = (
+        stream.get("jitter_ms", 0)
+    )
+
+    if "lost_percent" in stream:
+        result["loss_percent"] = (
+            stream["lost_percent"]
+        )
+        return
+
+    lost = stream.get("lost_packets", 0)
+    total = stream.get("packets", 0)
+
+    result["loss_percent"] = (
+        lost / total * 100
+        if total > 0
+        else 0
+    )
 
 
 def _log_result(result: dict) -> None:
-    direction = f"{result['sender']} -> {result['receiver']}"
-    logger.info(f"  [{direction}]")
+    """
+    Логирует результат теста.
+    """
+
+    direction = (
+        f"{result['sender']} -> {result['receiver']}"
+    )
+
+    logger.info(f"[{direction}]")
+
     if "bitrate_mbps" in result:
-        logger.info(f"  Битрейт:       {result['bitrate_mbps']:.2f} Mbps")
+        logger.info(
+            f"Битрейт: {result['bitrate_mbps']:.2f} Mbps"
+        )
+
     if "jitter_ms" in result:
-        logger.info(f"  Джиттер:       {result['jitter_ms']:.3f} ms")
+        logger.info(
+            f"Джиттер: {result['jitter_ms']:.3f} ms"
+        )
+
     if "loss_percent" in result:
-        logger.info(f"  Потери:        {result['loss_percent']:.3f}%")
+        logger.info(
+            f"Потери: {result['loss_percent']:.3f}%"
+        )
+
     if "retransmits" in result:
-        logger.info(f"  Ретрансмиссии: {result['retransmits']}")
+        logger.info(
+            f"Ретрансмиссии: {result['retransmits']}"
+        )

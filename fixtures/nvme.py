@@ -17,7 +17,7 @@ def nvme_summary(request) -> dict:
 
 
 def _is_nvme_host(name: str) -> bool:
-    return "nvme" in name.lower()
+    return "lte1" in name.lower()
 
 NVME_TARGETS = [
     (name, cfg["host"])

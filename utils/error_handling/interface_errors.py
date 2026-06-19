@@ -1,4 +1,3 @@
-# utils/error_handling/interface_errors.py
 from enum import Enum
 
 from utils.error_handling.common import fail_test
@@ -20,6 +19,10 @@ def classify_interface_error(result: CommandResult) -> InterfaceError:
     return InterfaceError.DOWN
 
 
+def _get_endpoint(obj):
+    return getattr(obj, "target_endpoint", None) or getattr(obj, "host", None) or "unknown"
+
+
 def fail_interface_error(
     ifname: str,
     reason: InterfaceError,
@@ -29,10 +32,12 @@ def fail_interface_error(
 ):
     dump_fn = None
     if target_ssh is not None:
+        endpoint = _get_endpoint(target_ssh)
+
         def dump_fn():
             dump_all_interfaces(
                 target_ssh,
-                target_endpoint=target_ssh.target_endpoint,
+                target_endpoint=endpoint,
             )
 
     fail_test(

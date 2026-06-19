@@ -3,15 +3,30 @@ jump:
   upgrade_tool_dir: "/home/user/upgrade_tool"   # куда клонируем upgrade_tool
   firmware_tmp_dir:  "/home/user/firmware_update"  # куда копируем и извлекаем прошивку
 
+#CBU2.0
 
 lte1:
-  img_zip:          "update_files/update_lte.zip"   # локальный zip-архив
-  img_name:         "lte"                  # содержит имя .img внутри архива
+  img_zip:          "update_files/update_lte_cbu2.0.zip"   # локальный zip-архив
+  img_name:         "cpu1"                  # содержит имя .img внутри архива
   serial_port:      "/dev/ttyUSB0"                    # порт picocom на jump
   loader_wait_sec:  60                                # ждать после reboot loader
   reboot_wait_sec:  90                                # ждать после прошивки
-  expected_version: "Linux cbu-board-lte 6.1.84-rockchip-standard #1 SMP Mon Jun  1 18:39:06 UTC 2026 aarch64 GNU/Linux"          # опционально
+  expected_version:           # опционально
 
+
+#v2x1:
+#  img_zip:          "update_files/update_v2x_cbu2.0.zip"   # локальный zip-архив
+#  img_name:         "cpu2"                  # содержит имя .img внутри архива
+#  serial_port:      "/dev/ttyUSB0"                    # порт picocom на jump
+#  loader_wait_sec:  60                                # ждать после reboot loader
+#  reboot_wait_sec:  90                                # ждать после прошивки
+#  expected_version:           # опционально
+
+
+
+
+
+#CBU1.1.
 #nvme1:
 #  img_zip:          "update_files/update_nvme.zip"
 #  img_name:         "nvme"

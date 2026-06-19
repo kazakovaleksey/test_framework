@@ -290,12 +290,7 @@ def run_stress_cpu_background_affinity(jump, host: str,
 
 def run_memtester(jump, host: str, size_mb: int, passes: int) -> dict:
     """
-    Запускает memtester. Таймаут динамический.
-    Никогда не бросает — все ошибки в структуре.
-
-    Поле installed_check убрано — проверка наличия утилиты
-    выполняется отдельно через check_tool_available() до вызова.
-
+    Запускает memtester.
     exit_code значения:
       0    — успех
       -1   — SSH/transport ошибка (jump.run упал)

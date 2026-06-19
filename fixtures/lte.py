@@ -1,4 +1,3 @@
-# fixtures/lte.py
 import pytest
 
 @pytest.fixture

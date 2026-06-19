@@ -43,14 +43,21 @@ def pytest_addoption(parser):
         help="Идентификатор устройства (например: lab-1, office-2)",
     )
 
+@pytest.fixture(scope="session")
+def jumps_config(config):
+    ssh = config.get("ssh", {})
+    if "jumps" in ssh:
+        return ssh["jumps"]
+    if "jump" in ssh and ssh["jump"]:
+        return {"jump": ssh["jump"]}
+    return {}
+
 
 def pytest_sessionstart(session):
-    """Вызывается ОДИН РАЗ в начале всего тестового запуска."""
     from utils.logger import logger
 
     device_id = session.config.getoption("--device-id")
 
-    # Логируем один раз
     logger.info(f"[{device_id}]")
 
 

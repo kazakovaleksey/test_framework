@@ -16,12 +16,12 @@ def collect_iperf_pairs(config: dict) -> list[tuple[str, str]]:
     logger.info(f"Сформировано пар: {len(pairs)}")
     return pairs
 
+RESERVED_SSH_KEYS = {"jump", "jumps"}
+
 def collect_usb_modem_targets(config: dict) -> list[tuple[str, str, int]]:
     """
-    Возвращает (target_name, host, expected_modems) для таргетов,
-    у которых в interfaces есть хотя бы один интерфейс с "usb_modem" в имени.
-
-    expected_modems = количество интерфейсов с "usb_modem" в этом таргете.
+    Возвращает (target_name, host, expected_LTE_modem) для таргетов,
+    у которых в конфиге есть expected_LTE_modem.
     Один тест на таргет.
     """
     ssh = config.get("ssh", {})
@@ -34,22 +34,13 @@ def collect_usb_modem_targets(config: dict) -> list[tuple[str, str, int]]:
         if not cfg.get("host"):
             continue
 
-        interfaces = cfg.get("interfaces", [])
-        if not isinstance(interfaces, list):
+        expected = cfg.get("expected_LTE_modem")
+        if expected is None:
             continue
 
-        usb_modem_count = 0
-        for iface in interfaces:
-            if not isinstance(iface, dict):
-                continue
-            iface_name = iface.get("name", "")
-            if "usb_modem" in iface_name.lower():
-                usb_modem_count += 1
-
-        if usb_modem_count > 0:
-            host = cfg["host"]
-            if host not in seen_hosts:
-                seen_hosts.add(host)
-                result.append((name, host, usb_modem_count))
+        host = cfg["host"]
+        if host not in seen_hosts:
+            seen_hosts.add(host)
+            result.append((name, host, expected))
 
     return result

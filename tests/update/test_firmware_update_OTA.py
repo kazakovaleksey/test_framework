@@ -90,7 +90,6 @@ def test_ota_firmware_update(
                 source_path=img_path,
                 host=firmware_host,
                 remote_path="/userdata/update.img",
-                sudo_password=sudo_password,
             )
             assert scp_result["success"], f"scp не удался: {scp_result['output']}"
 

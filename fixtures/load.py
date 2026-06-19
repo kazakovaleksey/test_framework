@@ -1,4 +1,3 @@
-# fixtures/load.py
 import pytest
 from utils.targets import ssh_targets
 from utils.config_loader import load_config

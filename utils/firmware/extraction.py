@@ -13,10 +13,6 @@ def create_remote_workdir(jump, base_dir: str, target_name: str) -> str:
         raise RuntimeError(f"mkdir failed: {err or out}")
     return work_dir
 
-def upload_firmware(jump, local_path: str, remote_path: str) -> None:
-    """Загружает файл на jump через SFTP с логированием прогресса."""
-    start = time.monotonic()
-    last  = {"pct": -1, "t": 0.0}
 
 def find_first(jump, root: str, pattern: str) -> str | None:
     code, out, _ = run_on_jump(
@@ -108,26 +104,28 @@ def extract_firmware(
         return ExtractResult(False, None, "", str(exc))
 
 def upload_firmware(jump, local_path: str, remote_path: str) -> None:
-    """Загружает файл на jump через SFTP с логированием прогресса."""
+    local_size = Path(local_path).stat().st_size
     start = time.monotonic()
-    last  = {"pct": -1, "t": 0.0}
+    last = {"pct": -1, "t": 0.0}
 
     def _progress(transferred: int, total: int) -> None:
         if total <= 0:
             return
         pct = int(transferred * 100 / total)
         now = time.monotonic()
-        if pct != last["pct"] and (
-            pct % 10 == 0 or transferred == total or now - last["t"] >= 10
-        ):
+        if pct != last["pct"] and (pct % 10 == 0 or transferred == total or now - last["t"] >= 10):
             speed = transferred / max(now - start, 0.001) / 1e6
-            eta   = (total - transferred) / max(speed * 1e6, 1)
-            logger.info(
-                f"  Upload: {pct}% ({transferred/1e6:.1f} MB) "
-                f"{speed:.2f} MB/s ETA {eta:.0f}s"
-            )
+            eta = (total - transferred) / max(speed * 1e6, 1)
+            logger.info(f"  Upload: {pct}% ({transferred/1e6:.1f} MB) {speed:.2f} MB/s ETA {eta:.0f}s")
             last["pct"] = pct
-            last["t"]   = now
+            last["t"] = now
 
     with jump._client.open_sftp() as sftp:
+        sftp.get_channel().settimeout(60)
         sftp.put(local_path, remote_path, callback=_progress)
+        remote_size = sftp.stat(remote_path).st_size
+
+    if remote_size != local_size:
+        raise RuntimeError(f"Upload size mismatch: local={local_size}, remote={remote_size}")
+
+    logger.info(f"Upload OK: {remote_path}, size={remote_size} bytes")
