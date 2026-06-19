@@ -3,7 +3,7 @@ from pathlib import Path
 import yaml
 
 DEFAULT_CONFIG_PATH = "config/host.yaml"
-RESERVED_SSH_KEYS = {"jump", "verify_host_key"}
+RESERVED_SSH_KEYS = {"jump", "jumps", "verify_host_key"}
 
 def config_path() -> Path:
     return Path(os.environ.get("CONFIG_PATH", DEFAULT_CONFIG_PATH))

@@ -9,6 +9,7 @@ from utils.load.load_runner import check_alive, get_dmesg_tail
 from utils.load.load_checks import check_alive as chk_alive, check_dmesg
 from utils.load.load_report import attach_alive, attach_dmesg
 from utils.error_handling.host_errors import assert_host_reachable
+from utils.ssh_command import ssh_command
 
 
 # ---------------------------------------------------------------------------
@@ -16,8 +17,6 @@ from utils.error_handling.host_errors import assert_host_reachable
 # ---------------------------------------------------------------------------
 
 # SSH опции для обхода проблем с host key (только для тестовой среды!)
-SSH_OPTS = "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
-
 def _mmcli_list(jump, host: str) -> tuple[int, str, list[str]]:
     """
     Выполняет mmcli -L.
@@ -27,7 +26,7 @@ def _mmcli_list(jump, host: str) -> tuple[int, str, list[str]]:
       /org/freedesktop/ModemManager1/Modem/0 [Sierra Wireless] EM7455
     """
     code, out, err = jump.run(
-        f"ssh {SSH_OPTS} root@{host} 'mmcli -L 2>&1'",
+        ssh_command(user="root", host=host, remote_command="mmcli -L 2>&1"),
         timeout=15
     )
     raw = out + err
@@ -42,7 +41,7 @@ def _mmcli_list(jump, host: str) -> tuple[int, str, list[str]]:
 def _mmcli_modem(jump, host: str, idx: str) -> tuple[int, str]:
     """Выполняет mmcli -m <idx>, возвращает (exit_code, raw_output)."""
     code, out, err = jump.run(
-        f"ssh {SSH_OPTS} root@{host} 'mmcli -m {idx} 2>&1'",
+        ssh_command(user="root", host=host, remote_command=f"mmcli -m {idx} 2>&1"),
         timeout=20
     )
     return code, out + err

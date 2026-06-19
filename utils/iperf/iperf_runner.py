@@ -13,6 +13,7 @@ import json
 import time
 
 from utils.logger import logger
+from utils.ssh_command import ssh_command
 
 TEST_DURATION = 10
 
@@ -38,20 +39,30 @@ def start_iperf_server(
     logger.info(f"Запуск iperf3 сервера на {server_ip}")
 
     jump.run(
-        f"ssh {server_user}@{server_ip} "
-        f"'if [ -f {pid_file} ]; then "
-        f"kill $(cat {pid_file}) 2>/dev/null || true; "
-        f"rm -f {pid_file}; "
-        f"fi'"
+        ssh_command(
+            user=server_user,
+            host=server_ip,
+            remote_command=(
+                f"if [ -f {pid_file} ]; then "
+                f"kill $(cat {pid_file}) 2>/dev/null || true; "
+                f"rm -f {pid_file}; "
+                f"fi"
+            ),
+        )
     )
 
     time.sleep(1)
 
     code, _, stderr = jump.run(
-        f"ssh {server_user}@{server_ip} "
-        f"'iperf3 -s -D "
-        f"--pidfile {pid_file} "
-        f"--logfile {log_file}'"
+        ssh_command(
+            user=server_user,
+            host=server_ip,
+            remote_command=(
+                f"iperf3 -s -D "
+                f"--pidfile {pid_file} "
+                f"--logfile {log_file}"
+            ),
+        )
     )
 
     if code != 0:
@@ -62,8 +73,11 @@ def start_iperf_server(
     time.sleep(2)
 
     check_code, _, _ = jump.run(
-        f"ssh {server_user}@{server_ip} "
-        f"'test -f {pid_file} && kill -0 $(cat {pid_file})'"
+        ssh_command(
+            user=server_user,
+            host=server_ip,
+            remote_command=f"test -f {pid_file} && kill -0 $(cat {pid_file})",
+        )
     )
 
     if check_code != 0:
@@ -85,11 +99,16 @@ def stop_iperf_server(
     """
 
     jump.run(
-        f"ssh {server_user}@{server_ip} "
-        f"'if [ -f {pid_file} ]; then "
-        f"kill $(cat {pid_file}) 2>/dev/null || true; "
-        f"rm -f {pid_file}; "
-        f"fi'"
+        ssh_command(
+            user=server_user,
+            host=server_ip,
+            remote_command=(
+                f"if [ -f {pid_file} ]; then "
+                f"kill $(cat {pid_file}) 2>/dev/null || true; "
+                f"rm -f {pid_file}; "
+                f"fi"
+            ),
+        )
     )
 
     logger.info(f"Сервер iperf3 остановлен на {server_ip}")
@@ -128,11 +147,11 @@ def run_single(
     if reverse:
         base_cmd += " -R"
 
-    cmd = (
-        f"ssh {client_user}@{client_ip} '{base_cmd}'"
-        if client_on_remote
-        else base_cmd
-    )
+    cmd = ssh_command(
+        user=client_user,
+        host=client_ip,
+        remote_command=base_cmd,
+    ) if client_on_remote else base_cmd
 
     sender = server_name if reverse else client_name
     receiver = client_name if reverse else server_name

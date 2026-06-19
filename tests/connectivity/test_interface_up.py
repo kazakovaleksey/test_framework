@@ -2,10 +2,8 @@
 test_interface_is_up	Все интерфейсы из конфига host.yaml в состоянии UP на таргете
 '''
 import allure
-import pytest
 from paramiko.ssh_exception import SSHException
 
-from utils.targets import load_interfaces
 from utils.error_handling import (
     fail_ssh_error,
     assert_interface_up,
@@ -13,14 +11,7 @@ from utils.error_handling import (
 from utils.logger import logger
 from utils.network import show_interface
 
-INTERFACES = load_interfaces()
 
-
-@pytest.mark.parametrize(
-    "interface",
-    INTERFACES,
-    ids=lambda iface: f"{iface.target}::{iface.name}",
-)
 @allure.feature("Connectivity")
 @allure.story("Interface UP on target")
 def test_interface_is_up(interface, target_ssh):

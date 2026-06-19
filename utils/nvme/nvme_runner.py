@@ -5,9 +5,14 @@
 
 import re
 from utils.logger import logger
+from utils.ssh_command import ssh_command
 
 NVME_DEVICE = "/dev/nvme0n1"
 NVME_MOUNT = "/mnt/nvme_test"
+
+
+def _ssh(host: str, command: str) -> str:
+    return ssh_command(user="root", host=host, remote_command=command)
 
 
 def _parse_dd_output(output: str):
@@ -71,7 +76,7 @@ def check_nvme_available(jump, target_name: str, host: str) -> bool:
     """
     # 1. Проверяем, что устройство nvme0n1 есть
     code, out, err = jump.run(
-        f"ssh root@{host} 'lsblk -d -o NAME'"
+        _ssh(host, "lsblk -d -o NAME")
     )
     if code != 0:
         logger.error(f"lsblk завалился на {target_name} ({host}): {err[:200]}")
@@ -83,7 +88,7 @@ def check_nvme_available(jump, target_name: str, host: str) -> bool:
 
     # 2. Проверяем точку монтирования для nvme0n1 через lsblk -f
     code, mount_out, _ = jump.run(
-        f"ssh root@{host} 'lsblk -f -o NAME,MOUNTPOINT | grep nvme0n1'"
+        _ssh(host, "lsblk -f -o NAME,MOUNTPOINT | grep nvme0n1")
     )
     if code != 0 or not mount_out.strip():
         logger.error(f"nvme0n1 не смонтирован или lsblk -f не дал mount на {target_name}")
@@ -102,15 +107,15 @@ def check_nvme_available(jump, target_name: str, host: str) -> bool:
     # 3. Проверяем запись
     test_file = f"{mount_point}/nvme_check_test_{target_name}"
     code, _, err = jump.run(
-        f"ssh root@{host} 'dd if=/dev/zero of={test_file} bs=1M count=1 2>&1'"
+        _ssh(host, f"dd if=/dev/zero of={test_file} bs=1M count=1 2>&1")
     )
 
     if code != 0:
-        jump.run(f"ssh root@{host} 'rm -f {test_file}'")
+        jump.run(_ssh(host, f"rm -f {test_file}"))
         logger.error(f"Не удалось записать тестовый файл на {target_name}: {err[:200]}")
         return False
 
-    jump.run(f"ssh root@{host} 'rm -f {test_file}'")
+    jump.run(_ssh(host, f"rm -f {test_file}"))
     logger.info(f"NVMe доступен на {target_name} ({host}), mount={mount_point}")
     return True
 
@@ -129,7 +134,7 @@ def run_dd_write_test(
 
     # 1. Находим mount для /dev/nvme0n1
     code, mount_out, _ = jump.run(
-        f"ssh root@{host} 'lsblk -f -o NAME,MOUNTPOINT | grep nvme0n1'"
+        _ssh(host, "lsblk -f -o NAME,MOUNTPOINT | grep nvme0n1")
     )
     if code != 0 or not mount_out.strip():
         logger.error(f"NVMe nvme0n1 не смонтирован на {target_name}")
@@ -182,7 +187,7 @@ def run_dd_write_test(
 
     # 4. Команда dd
     run_cmd = f"dd if={src} of={test_file} bs={dd_block_size} count={count} {sync_flags} 2>&1"
-    full_cmd = f"ssh root@{host} '{run_cmd}'"
+    full_cmd = _ssh(host, run_cmd)
     logger.info(f"  dd cmd: {full_cmd[:200]}")
 
     code, stdout, stderr = jump.run(full_cmd, timeout=300)
@@ -236,7 +241,7 @@ def run_dd_write_test(
         result["threshold_passed"] = False
 
     # 6. Чистим
-    jump.run(f"ssh root@{host} 'rm -f {test_file}'")
+    jump.run(_ssh(host, f"rm -f {test_file}"))
     return result
 
 

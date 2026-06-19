@@ -1,3 +1,4 @@
+import allure
 import pytest
 
 from clients.ssh_client import SSHClient
@@ -8,7 +9,7 @@ from utils.logger import logger
 def jump(config) -> SSHClient:
     j = config["ssh"]["jump"]
     endpoint = f"{j['user']}@{j['host']}:{j.get('port', 22)}"
-    logger.info(f"Сессия: подключение к jump-хосту ({endpoint})")
+    logger.info(f"Session: connecting to jump host ({endpoint})")
 
     client = SSHClient(
         host=j["host"],
@@ -18,16 +19,31 @@ def jump(config) -> SSHClient:
         label="jump",
     )
 
-    # healthcheck один раз на сессию
     try:
         client.run("echo alive", timeout=10)
     except Exception:
-        logger.exception(f"Сессия: jump-хост недоступен ({endpoint})")
+        logger.exception(f"Session: jump host unavailable ({endpoint})")
         client.close()
         raise
 
-    logger.info(f"Сессия: jump-хост доступен ({endpoint})")
+    logger.info(f"Session: jump host available ({endpoint})")
     yield client
 
-    logger.info(f"Сессия: отключение от jump ({endpoint})")
+    logger.info(f"Session: disconnecting from jump ({endpoint})")
     client.close()
+
+
+@pytest.fixture(autouse=True)
+def verify_jump_host_available(jump):
+    with allure.step("Precheck: jump host available"):
+        try:
+            code, out, err = jump.run("echo alive", timeout=10)
+        except Exception as exc:
+            pytest.fail(f"Jump host is unavailable: {exc!r}")
+
+        assert code == 0 and "alive" in out, (
+            "Jump host healthcheck failed\n"
+            f"exit code: {code}\n"
+            f"stdout:\n{out}\n"
+            f"stderr:\n{err}"
+        )

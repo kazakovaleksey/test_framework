@@ -16,8 +16,6 @@ def collect_iperf_pairs(config: dict) -> list[tuple[str, str]]:
     logger.info(f"Сформировано пар: {len(pairs)}")
     return pairs
 
-RESERVED_SSH_KEYS = {"jump", "jumps"}
-
 def collect_usb_modem_targets(config: dict) -> list[tuple[str, str, int]]:
     """
     Возвращает (target_name, host, expected_LTE_modem) для таргетов,

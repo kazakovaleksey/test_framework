@@ -5,10 +5,20 @@
 
 import time
 from utils.logger import logger
+from utils.ssh_command import ssh_command
 
 _MEMTESTER_MB_PER_SEC  = 2
 _MEMTESTER_OVERHEAD_SEC = 30
 _SSH_CMD_TIMEOUT        = 10
+
+
+def _ssh(host: str, command: str, *, connect_timeout: int | None = None) -> str:
+    return ssh_command(
+        user="root",
+        host=host,
+        remote_command=command,
+        connect_timeout=connect_timeout,
+    )
 
 
 def memtester_timeout(size_mb: int, passes: int) -> int:
@@ -43,9 +53,7 @@ def check_host_reachable(jump, host: str) -> dict:
         }
 
     # SSH
-    ssh_code, out, _ = jump.run(
-        f"ssh -o ConnectTimeout=5 root@{host} 'echo ssh_ok'", timeout=10
-    )
+    ssh_code, out, _ = jump.run(_ssh(host, "echo ssh_ok", connect_timeout=5), timeout=10)
     ssh_ok = ssh_code == 0 and "ssh_ok" in out
 
     return {
@@ -65,7 +73,7 @@ def check_tool_available(jump, host: str, tool: str) -> dict:
       error:     str | None
     """
     code, out, _ = jump.run(
-        f"ssh root@{host} 'command -v {tool} 2>/dev/null || which {tool} 2>/dev/null'",
+        _ssh(host, f"command -v {tool} 2>/dev/null || which {tool} 2>/dev/null"),
         timeout=_SSH_CMD_TIMEOUT,
     )
     available = code == 0 and bool(out.strip())
@@ -89,7 +97,7 @@ def _wait_for_process(jump, host: str, process: str,
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         code, _, _ = jump.run(
-            f"ssh root@{host} 'pgrep -f {process} > /dev/null 2>&1'",
+            _ssh(host, f"pgrep -f {process} > /dev/null 2>&1"),
             timeout=_SSH_CMD_TIMEOUT,
         )
         if (code == 0) == present:
@@ -105,24 +113,24 @@ def _wait_for_process(jump, host: str, process: str,
 def get_cpu_info(jump, host: str) -> dict:
     raw = {}
 
-    code, out, _ = jump.run(f"ssh root@{host} 'nproc --all'", timeout=_SSH_CMD_TIMEOUT)
+    code, out, _ = jump.run(_ssh(host, "nproc --all"), timeout=_SSH_CMD_TIMEOUT)
     raw["nproc"] = out.strip()
     nproc = int(out.strip()) if code == 0 and out.strip().isdigit() else None
 
     code, out, _ = jump.run(
-        f"ssh root@{host} 'grep -c ^processor /proc/cpuinfo'", timeout=_SSH_CMD_TIMEOUT
+        _ssh(host, "grep -c ^processor /proc/cpuinfo"), timeout=_SSH_CMD_TIMEOUT
     )
     raw["cpuinfo"] = out.strip()
     cpuinfo_count = int(out.strip()) if code == 0 and out.strip().isdigit() else None
 
     code, out, _ = jump.run(
-        f"ssh root@{host} 'cat /sys/devices/system/cpu/online'", timeout=_SSH_CMD_TIMEOUT
+        _ssh(host, "cat /sys/devices/system/cpu/online"), timeout=_SSH_CMD_TIMEOUT
     )
     raw["online"] = out.strip()
     online = out.strip() if code == 0 else None
 
     code, out, _ = jump.run(
-        f"ssh root@{host} 'cat /sys/devices/system/cpu/present'", timeout=_SSH_CMD_TIMEOUT
+        _ssh(host, "cat /sys/devices/system/cpu/present"), timeout=_SSH_CMD_TIMEOUT
     )
     raw["present"] = out.strip()
     present = out.strip() if code == 0 else None
@@ -135,7 +143,7 @@ def get_cpu_info(jump, host: str) -> dict:
 
 def get_meminfo(jump, host: str) -> dict:
     code, out, _ = jump.run(
-        f"ssh root@{host} 'cat /proc/meminfo'", timeout=_SSH_CMD_TIMEOUT
+        _ssh(host, "cat /proc/meminfo"), timeout=_SSH_CMD_TIMEOUT
     )
     if code != 0:
         return {"raw": "", "MemTotal_kb": None, "MemAvailable_kb": None, "MemFree_kb": None}
@@ -154,7 +162,7 @@ def get_meminfo(jump, host: str) -> dict:
 
 def read_proc_stat(jump, host: str) -> str:
     code, out, _ = jump.run(
-        f"ssh root@{host} 'cat /proc/stat'", timeout=_SSH_CMD_TIMEOUT
+        _ssh(host, "cat /proc/stat"), timeout=_SSH_CMD_TIMEOUT
     )
     return out if code == 0 else ""
 
@@ -223,10 +231,10 @@ def run_stress_cpu_background(jump, host: str,
     pid_file  = f"/tmp/stress_ng_{safe_host}_{tag}.pid"
     log_file  = f"/tmp/stress_ng_{safe_host}_{tag}.log"
 
-    cmd = (
-        f"ssh root@{host} "
-        f"'nohup stress-ng --cpu {workers} --timeout {timeout_sec}s "
-        f"--metrics-brief > {log_file} 2>&1 & echo $! > {pid_file}'"
+    cmd = _ssh(
+        host,
+        f"nohup stress-ng --cpu {workers} --timeout {timeout_sec}s "
+        f"--metrics-brief > {log_file} 2>&1 & echo $! > {pid_file}",
     )
     jump.run(cmd, timeout=_SSH_CMD_TIMEOUT)
     logger.info(f"  stress-ng запущен: workers={workers}, tag={tag}")
@@ -239,24 +247,28 @@ def run_stress_cpu_background(jump, host: str,
 
 def stop_stress_background(jump, host: str, pid_file: str) -> None:
     jump.run(
-        f"ssh root@{host} "
-        f"'kill $(cat {pid_file} 2>/dev/null) 2>/dev/null; "
-        f"pkill -f stress-ng 2>/dev/null; rm -f {pid_file}'",
+        _ssh(
+            host,
+            f"kill $(cat {pid_file} 2>/dev/null) 2>/dev/null; "
+            f"pkill -f stress-ng 2>/dev/null; rm -f {pid_file}",
+        ),
         timeout=_SSH_CMD_TIMEOUT,
     )
     gone = _wait_for_process(jump, host, "stress-ng", present=False, timeout=10.0)
     if not gone:
         logger.warning("  stress-ng жив после stop — SIGKILL")
-        jump.run(f"ssh root@{host} 'pkill -9 -f stress-ng 2>/dev/null'",
+        jump.run(_ssh(host, "pkill -9 -f stress-ng 2>/dev/null"),
                  timeout=_SSH_CMD_TIMEOUT)
     logger.info("  stress-ng остановлен")
 
 
 def get_process_affinity(jump, host: str, pid_file: str) -> str:
     code, out, _ = jump.run(
-        f"ssh root@{host} "
-        f"'pid=$(cat {pid_file} 2>/dev/null); "
-        f"[ -n \"$pid\" ] && taskset -pc $pid || echo \"pid not found\"'",
+        _ssh(
+            host,
+            f"pid=$(cat {pid_file} 2>/dev/null); "
+            f"[ -n \"$pid\" ] && taskset -pc $pid || echo \"pid not found\"",
+        ),
         timeout=_SSH_CMD_TIMEOUT,
     )
     return out.strip() if code == 0 else ""
@@ -270,11 +282,11 @@ def run_stress_cpu_background_affinity(jump, host: str,
     pid_file  = f"/tmp/stress_ng_{safe_host}_{tag}.pid"
     log_file  = f"/tmp/stress_ng_{safe_host}_{tag}.log"
 
-    cmd = (
-        f"ssh root@{host} "
-        f"'nohup taskset -c {cpu_id} stress-ng --cpu 1 "
+    cmd = _ssh(
+        host,
+        f"nohup taskset -c {cpu_id} stress-ng --cpu 1 "
         f"--timeout {timeout_sec}s --metrics-brief > {log_file} 2>&1 "
-        f"& echo $! > {pid_file}'"
+        f"& echo $! > {pid_file}",
     )
     jump.run(cmd, timeout=_SSH_CMD_TIMEOUT)
     logger.info(f"  stress-ng affinity: cpu_id={cpu_id}, tag={tag}")
@@ -299,7 +311,7 @@ def run_memtester(jump, host: str, size_mb: int, passes: int) -> dict:
       255  — SSH-соединение с таргетом разорвалось
     """
     t_sec = memtester_timeout(size_mb, passes)
-    cmd   = f"ssh root@{host} 'memtester {size_mb}M {passes} 2>&1'"
+    cmd   = _ssh(host, f"memtester {size_mb}M {passes} 2>&1")
     logger.info(f"  memtester {size_mb}M x{passes}, timeout={t_sec}s")
 
     try:
@@ -336,7 +348,7 @@ def run_memtester(jump, host: str, size_mb: int, passes: int) -> dict:
 
 def check_alive(jump, host: str) -> dict:
     code, out, _ = jump.run(
-        f"ssh root@{host} 'echo alive && uptime && uname -a'", timeout=15
+        _ssh(host, "echo alive && uptime && uname -a"), timeout=15
     )
     result = {
         "alive": code == 0, "raw": out,
@@ -364,8 +376,7 @@ DMESG_ERROR_PATTERNS = (
 
 def get_dmesg_tail(jump, host: str, lines: int = 100) -> dict:
     code, out, _ = jump.run(
-        f"ssh root@{host} "
-        f"'dmesg -T | tail -{lines} 2>/dev/null || dmesg | tail -{lines}'",
+        _ssh(host, f"dmesg -T | tail -{lines} 2>/dev/null || dmesg | tail -{lines}"),
         timeout=15,
     )
     raw    = out if code == 0 else ""
