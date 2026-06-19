@@ -6,10 +6,10 @@ from utils.firmware.models import (
 )
 
 from utils.firmware.ssh import (
-    q,
     run_on_jump,
     run_on_target,
 )
+from utils.ssh_command import ssh_command
 from utils.logger import logger
 
 
@@ -46,8 +46,12 @@ def wait_for_host_up(
         try:
             code, out, _ = run_on_jump(
                 jump,
-                f"ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no "
-                f"-o UserKnownHostsFile=/dev/null root@{q(host)} 'echo up'",
+                ssh_command(
+                    user="root",
+                    host=host,
+                    remote_command="echo up",
+                    connect_timeout=5,
+                ),
                 timeout=10,
             )
             if code == 0 and "up" in out:

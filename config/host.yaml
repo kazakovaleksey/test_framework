@@ -7,9 +7,12 @@ ssh:
     pass: "sdsda2020"
     interfaces:
       - name: enp0s31f6
-        ip: 192.168.1.189
+        ip: 192.168.1.203
 #      - name: enxc84d4429e132
 #        ip: 192.168.1.200
+
+
+###CBU1.1
   lte1:
     host: 192.168.1.1
     port: 22
@@ -24,56 +27,143 @@ ssh:
       - name: LTE_link2
         ifname: eth1
         mtu: 1500
-      - name: USB0
-        ifname: usb0
+      - name: bridge1
+        ifname: br1
         mtu: 1500
-      - name: USB1
-        ifname: usb1
+      - name: bridge2
+        ifname: br2
         mtu: 1500
-      - name: USB2
-        ifname: usb2
+      - name: bridge3
+        ifname: br3
         mtu: 1500
-      - name: USB3
-        ifname: usb3
+      - name: bridge4
+        ifname: br4
+        mtu: 1500
+      - name: usb_modem3
+        ifname: usb_modem3
+        mtu: 1500
+      - name: usb_modem4
+        ifname: usb_modem4
         mtu: 1500
       - name: docker0
         ifname: docker0
         mtu: 1500
+      - name: tap0
+        ifname: tap0
+        mtu: 1500
+      - name: tap1
+        ifname: tap1
+        mtu: 1500
+      - name: tap2
+        ifname: tap2
+        mtu: 1500
+      - name: tap3
+        ifname: tap3
+        mtu: 1500
+      - name: tap4
+        ifname: tap4
+        mtu: 1500
 
-#  lte2:
-#    host: 192.168.1.2
+
+  nvme1:
+    host: 192.168.1.22
+    port: 22
+    user: root
+    pass:
+    expected_cpu: 8
+    interfaces:
+      - name: loopback
+        ifname: lo
+        mtu: 65536
+      - name: LTE_link1
+        ifname: eth0
+        mtu: 1500
+      - name: LTE_link2
+        ifname: eth1
+        mtu: 1500
+      - name: wifi_ap
+        ifname: wlan0
+        mtu: 1500
+        ip: 192.168.10.1
+        mask: 24
+  nvme2:
+    host: 192.168.1.23
+    port: 22
+    user: root
+    pass:
+    expected_cpu: 8
+    interfaces:
+      - name: loopback
+        ifname: lo
+        mtu: 65536
+      - name: LTE_link1
+        ifname: eth0
+        mtu: 1500
+      - name: LTE_link2
+        ifname: eth1
+        mtu: 1500
+      - name: wifi_ap
+        ifname: wlan0
+        mtu: 1500
+        ip: 192.168.10.1
+        mask: 24
+  nvme3:
+    host: 192.168.1.55
+    port: 22
+    user: root
+    pass:
+    expected_cpu: 8
+    interfaces:
+      - name: loopback
+        ifname: lo
+        mtu: 65536
+      - name: LTE_link1
+        ifname: eth0
+        mtu: 1500
+      - name: LTE_link2
+        ifname: eth1
+        mtu: 1500
+      - name: wifi_ap
+        ifname: wlan0
+        mtu: 1500
+        ip: 192.168.10.1
+        mask: 24
+
+
+
+#############CBU2.0
+#  lte1:
+#    host: 192.168.1.1
 #    port: 22
 #    user: root
 #    pass:
 #    expected_cpu: 8
+#    expected_LTE_modem: 4
 #    interfaces:
-#      - name: LTE_link3
-#        ifname: eth0
-#        mtu: 1500
-
-#  nvme1:
-#    host: 192.168.1.22
-#    port: 22
-#    user: root
-#    pass:
-#    expected_cpu: 8
-#    interfaces:
-#      - name: loopback
-#        ifname: lo
-#        mtu: 65536
 #      - name: LTE_link1
 #        ifname: eth0
 #        mtu: 1500
 #      - name: LTE_link2
 #        ifname: eth1
 #        mtu: 1500
-#      - name: wifi_ap
-#        ifname: wlan0
+#      - name: USB0
+#        ifname: usb0
 #        mtu: 1500
-#        ip: 192.168.10.1
-#        mask: 24
-#  nvme2:
-#    host: 192.168.1.23
+#      - name: USB1
+#        ifname: usb1
+#        mtu: 1500
+#      - name: USB2
+#        ifname: usb2
+#        mtu: 1500
+#      - name: USB3
+#        ifname: usb3
+#        mtu: 1500
+#      - name: docker0
+#        ifname: docker0
+#        mtu: 1500
+
+#  v2x1:
+#    host: 192.168.1.20
 #    port: 22
 #    user: root
 #    pass:
@@ -82,74 +172,64 @@ ssh:
 #      - name: loopback
 #        ifname: lo
 #        mtu: 65536
-  v2x1:
-    host: 192.168.1.20
-    port: 22
-    user: root
-    pass:
-    expected_cpu: 8
-    interfaces:
-      - name: loopback
-        ifname: lo
-        mtu: 65536
-      - name: ethernet0
-        ifname: eth0
-        mtu: 1500
-      - name: ethernet1
-        ifname: eth1
-        mtu: 1500
-      - name: docker_bridge
-        ifname: docker0
-        mtu: 1500
-      - name: wifi_ap
-        ifname: wlan0
-        mtu: 1500
-      - name: wifi_client1
-        ifname: wlan2
-        mtu: 1532
-      - name: wifi_client2
-        ifname: wlan1
-        mtu: 1532
-      - name: monitor2
-        ifname: mon2
-        mtu: 1500
-      - name: monitor1
-        ifname: mon1
-        mtu: 1500
-  v2x2:
-    host: 192.168.1.21
-    port: 22
-    user: root
-    pass:
-    expected_cpu: 8
-    interfaces:
-      - name: loopback
-        ifname: lo
-        mtu: 65536
-      - name: ethernet0
-        ifname: eth0
-        mtu: 1500
-      - name: ethernet1
-        ifname: eth1
-        mtu: 1500
-      - name: docker_bridge
-        ifname: docker0
-        mtu: 1500
-      - name: wifi_ap
-        ifname: wlan0
-        mtu: 1500
-      - name: wifi_client2
-        ifname: wlan2
-        mtu: 1532
-      - name: wifi_client1
-        ifname: wlan1
-        mtu: 1532
-      - name: monitor2
-        ifname: mon2
-        mtu: 1500
-      - name: monitor1
-        ifname: mon1
-        mtu: 1500
+#      - name: ethernet0
+#        ifname: eth0
+#        mtu: 1500
+#      - name: ethernet1
+#        ifname: eth1
+#        mtu: 1500
+#      - name: docker_bridge
+#        ifname: docker0
+#        mtu: 1500
+#      - name: wifi_ap
+#        ifname: wlan0
+#        mtu: 1500
+#      - name: wifi_client1
+#        ifname: wlan2
+#        mtu: 1532
+#      - name: wifi_client2
+#        ifname: wlan1
+#        mtu: 1532
+#      - name: monitor2
+#        ifname: mon2
+#        mtu: 1500
+#      - name: monitor1
+#        ifname: mon1
+#        mtu: 1500
+#  v2x2:
+#    host: 192.168.1.21
+#    port: 22
+#    user: root
+#    pass:
+#    expected_cpu: 8
+#    interfaces:
+#      - name: loopback
+#        ifname: lo
+#        mtu: 65536
+#      - name: ethernet0
+#        ifname: eth0
+#        mtu: 1500
+#      - name: ethernet1
+#        ifname: eth1
+#        mtu: 1500
+#      - name: docker_bridge
+#        ifname: docker0
+#        mtu: 1500
+#      - name: wifi_ap
+#        ifname: wlan0
+#        mtu: 1500
+#      - name: wifi_client2
+#        ifname: wlan2
+#        mtu: 1532
+#      - name: wifi_client1
+#        ifname: wlan1
+#        mtu: 1532
+#      - name: monitor2
+#        ifname: mon2
+#        mtu: 1500
+#      - name: monitor1
+#        ifname: mon1
+#        mtu: 1500
 #  mcu1:
 #    host: 192.168.1.24
 #    port: 22

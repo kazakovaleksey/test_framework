@@ -5,14 +5,22 @@ from datetime import datetime
 
 
 LOG_DIR = Path("logs")
-LOG_DIR.mkdir(exist_ok=True)
-
 
 timestamp = datetime.now().strftime(
     "%Y%m%d_%H%M%S"
 )
 
 LOG_FILE = LOG_DIR / f"log_{timestamp}.log"
+
+
+class LazyFileHandler(logging.FileHandler):
+    def __init__(self, filename: Path):
+        self._log_path = filename
+        super().__init__(filename, delay=True)
+
+    def emit(self, record):
+        self._log_path.parent.mkdir(exist_ok=True)
+        super().emit(record)
 
 
 logger = logging.getLogger("autotest")
@@ -30,7 +38,7 @@ if not logger.handlers:
         "%(message)s"
     )
 
-    file_handler = logging.FileHandler(LOG_FILE)
+    file_handler = LazyFileHandler(LOG_FILE)
     file_handler.setFormatter(formatter)
 
     console_handler = logging.StreamHandler()

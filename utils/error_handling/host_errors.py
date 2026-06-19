@@ -3,6 +3,7 @@ from enum import Enum
 from paramiko.ssh_exception import SSHException
 
 from utils.error_handling.common import fail_test
+from utils.ssh_command import ssh_command
 
 
 class HostError(str, Enum):
@@ -51,10 +52,16 @@ def fail_host_error(
     dump_fn = None
     if target_ssh is not None:
         from utils.network import dump_all_interfaces
+        endpoint = (
+            getattr(target_ssh, "target_endpoint", None)
+            or getattr(target_ssh, "endpoint", None)
+            or host
+        )
+
         def dump_fn():
             dump_all_interfaces(
                 target_ssh,
-                target_endpoint=target_ssh.target_endpoint,
+                target_endpoint=endpoint,
             )
 
     prefix = f"[{target_name}] " if target_name else ""
@@ -73,18 +80,21 @@ def assert_host_reachable(
     target_ssh=None,
     target_name: str = "",
 ):
-    SSH_OPTS = (
-        "-o ConnectTimeout=5 "
-        "-o StrictHostKeyChecking=no "
-        "-o UserKnownHostsFile=/dev/null"
-    )
     """
     Проверяет, что хост доступен.
     Если недоступен — падает с fail_host_error.
     jump.run возвращает (code, out, err).
     """
     try:
-        code, out, err = jump.run(f"ssh {SSH_OPTS} root@{host} 'echo alive'", timeout=timeout)
+        code, out, err = jump.run(
+            ssh_command(
+                user="root",
+                host=host,
+                remote_command="echo alive",
+                connect_timeout=5,
+            ),
+            timeout=timeout,
+        )
     except SSHException as exc:
         fail_host_error(
             host,
@@ -119,7 +129,15 @@ def assert_host_unreachable(
     jump.run возвращает (code, out, err).
     """
     try:
-        code, out, err = jump.run(f"ssh root@{host} 'echo alive'", timeout=timeout)
+        code, out, err = jump.run(
+            ssh_command(
+                user="root",
+                host=host,
+                remote_command="echo alive",
+                connect_timeout=5,
+            ),
+            timeout=timeout,
+        )
     except SSHException:
         # SSH не работает, host unreachable — это ок
         return

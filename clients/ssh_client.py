@@ -2,13 +2,8 @@ import paramiko
 from paramiko.ssh_exception import SSHException
 
 from utils.logger import logger
+from utils.ssh_command import q, ssh_command, ssh_options
 from utils.ssh_auth import connect_kwargs_from_cfg
-
-SSH_TEST_OPTS = (
-    "-o StrictHostKeyChecking=no "
-    "-o UserKnownHostsFile=/dev/null "
-)
-
 
 class SSHClient:
     def __init__(
@@ -154,24 +149,26 @@ class SSHClient:
         Выполнить команду на таргете через ssh с jump-хоста.
         Без sshpass: ключи jump→target или интерактив не используется.
         """
-        escaped = command.replace("'", "'\\''")
         target_ep = f"{user}@{host}:{port}"
         logger.info(f"[jump shell → {target_ep}] $ {command}")
 
         pass_val = auth_cfg.get("pass") if "pass" in auth_cfg else None
+        base_ssh_cmd = ssh_command(
+            user=user,
+            host=host,
+            port=port,
+            remote_command=command,
+            connect_timeout=timeout,
+        )
         if pass_val:
-            pw = str(pass_val).replace("'", "'\\''")
             ssh_cmd = (
-                f"sshpass -p '{pw}' ssh {SSH_TEST_OPTS}"
-                f"-o ConnectTimeout={timeout} -p {port} "
-                f"{user}@{host} '{escaped}'"
+                f"sshpass -p {q(pass_val)} ssh "
+                f"{ssh_options(connect_timeout=timeout)} "
+                f"-p {int(port)} "
+                f"{q(f'{user}@{host}')} {q(command)}"
             )
         else:
-            ssh_cmd = (
-                f"ssh {SSH_TEST_OPTS}"
-                f"-o ConnectTimeout={timeout} -p {port} "
-                f"{user}@{host} '{escaped}'"
-            )
+            ssh_cmd = base_ssh_cmd
 
         return self.run(ssh_cmd, timeout=timeout + 10)
 

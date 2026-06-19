@@ -6,11 +6,11 @@ import re
 import time
 from pathlib import PurePosixPath
 from shlex import quote as q
-from typing import Tuple
 
 from utils.firmware.models import ToolCheckResult, UpgradeResult
 from utils.firmware.ssh import sudo_wrap, ensure_safe_rm_path, run_on_jump
 from utils.logger import logger
+from utils.ssh_command import scp_to_target_command, ssh_command, ssh_options
 
 UPGRADE_TOOL_REPO = "https://github.com/vicharak-in/Linux_Upgrade_Tool.git"
 UPGRADE_TOOL_BIN  = "upgrade_tool"
@@ -246,29 +246,21 @@ def _is_fatal(raw: str) -> bool:
     return any(p in low for p in _FATAL_PATTERNS)
 
 
-# ---------------------------------------------------------------------------
-# SSH helpers
-# ---------------------------------------------------------------------------
-
-
-def run_on_jump(jump, cmd: str, timeout: int = 30) -> Tuple[int, str, str]:
-    return jump.run(cmd, timeout=timeout)
-
 def run_update_util(jump, host: str, sudo_password: str | None = None) -> UpgradeResult:
     start_cmd = "nohup sh -lc 'update_util update' >/tmp/update_util.log 2>&1 &"
 
     if sudo_password:
         ssh_cmd = (
             f"echo {q(sudo_password)} | sudo -S ssh "
-            f"-o ConnectTimeout=5 -o StrictHostKeyChecking=no "
-            f"-o UserKnownHostsFile=/dev/null "
+            f"{ssh_options(connect_timeout=5)} "
             f"root@{q(host)} {q(start_cmd)}"
         )
     else:
-        ssh_cmd = (
-            f"ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=no "
-            f"-o UserKnownHostsFile=/dev/null "
-            f"root@{q(host)} {q(start_cmd)}"
+        ssh_cmd = ssh_command(
+            user="root",
+            host=host,
+            remote_command=start_cmd,
+            connect_timeout=5,
         )
 
     logger.info("  update_util: start")
@@ -283,12 +275,12 @@ def run_update_util(jump, host: str, sudo_password: str | None = None) -> Upgrad
     )
 
 def scp_to_target(jump, source_path: str, host: str, remote_path: str) -> dict:
-    cmd = (
-        f"scp -o BatchMode=yes "
-        f"-o ConnectTimeout=20 "
-        f"-o StrictHostKeyChecking=no "
-        f"-o UserKnownHostsFile=/dev/null "
-        f"{q(source_path)} root@{q(host)}:{q(remote_path)}"
+    cmd = scp_to_target_command(
+        source_path=source_path,
+        user="root",
+        host=host,
+        remote_path=remote_path,
+        connect_timeout=20,
     )
     code, out, err = run_on_jump(jump, cmd, timeout=60)
     return {
