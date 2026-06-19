@@ -1,0 +1,95 @@
+active_profile: interfaces_1
+
+profiles:
+  interfaces_1:
+    lte1:
+      - name: LTE_link1
+        ifname: eth0
+        mtu: 1500
+      - name: LTE_link2
+        ifname: eth1
+        mtu: 1500
+      - name: bridge1
+        ifname: br1
+        mtu: 1500
+      - name: bridge2
+        ifname: br2
+        mtu: 1500
+      - name: bridge3
+        ifname: br3
+        mtu: 1500
+      - name: bridge4
+        ifname: br4
+        mtu: 1500
+      - name: usb_modem3
+        ifname: usb_modem3
+        mtu: 1500
+      - name: usb_modem4
+        ifname: usb_modem4
+        mtu: 1500
+      - name: docker0
+        ifname: docker0
+        mtu: 1500
+      - name: tap0
+        ifname: tap0
+        mtu: 1500
+      - name: tap1
+        ifname: tap1
+        mtu: 1500
+      - name: tap2
+        ifname: tap2
+        mtu: 1500
+      - name: tap3
+        ifname: tap3
+        mtu: 1500
+      - name: tap4
+        ifname: tap4
+        mtu: 1500
+
+    nvme1:
+      - name: loopback
+        ifname: lo
+        mtu: 65536
+      - name: LTE_link1
+        ifname: eth0
+        mtu: 1500
+      - name: LTE_link2
+        ifname: eth1
+        mtu: 1500
+      - name: wifi_ap
+        ifname: wlan0
+        mtu: 1500
+        ip: 192.168.10.1
+        mask: 24
+
+    nvme2:
+      - name: loopback
+        ifname: lo
+        mtu: 65536
+      - name: LTE_link1
+        ifname: eth0
+        mtu: 1500
+      - name: LTE_link2
+        ifname: eth1
+        mtu: 1500
+      - name: wifi_ap
+        ifname: wlan0
+        mtu: 1500
+        ip: 192.168.10.1
+        mask: 24
+
+    nvme3:
+      - name: loopback
+        ifname: lo
+        mtu: 65536
+      - name: LTE_link1
+        ifname: eth0
+        mtu: 1500
+      - name: LTE_link2
+        ifname: eth1
+        mtu: 1500
+      - name: wifi_ap
+        ifname: wlan0
+        mtu: 1500
+        ip: 192.168.10.1
+        mask: 24

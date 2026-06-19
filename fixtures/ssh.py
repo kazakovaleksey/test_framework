@@ -1,8 +1,8 @@
 import pytest
 from paramiko.ssh_exception import SSHException
 
-from utils.config_loader import RESERVED_SSH_KEYS
 from utils.logger import logger
+from utils.targets import get_all_targets
 
 
 class TargetSSH:
@@ -81,9 +81,7 @@ class TargetSSH:
 
 @pytest.fixture(scope="session")
 def ssh_factory(jump, config):
-    targets = {
-        k: v for k, v in config["ssh"].items() if k not in RESERVED_SSH_KEYS
-    }
+    targets = get_all_targets(config)
     _cache: dict[str, TargetSSH] = {}
 
     def _get(name: str) -> TargetSSH:

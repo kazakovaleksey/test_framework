@@ -1,5 +1,5 @@
 from utils.config_loader import RESERVED_SSH_KEYS
-from utils.targets import ssh_targets, get_all_targets
+from utils.targets import ssh_targets, get_all_targets, is_ping_only
 from utils.logger import logger
 
 def collect_ping_params(config: dict) -> list[tuple[str, str]]:
@@ -27,7 +27,7 @@ def collect_usb_modem_targets(config: dict) -> list[tuple[str, str, int]]:
     result = []
 
     for name, cfg in ssh.items():
-        if name in RESERVED_SSH_KEYS or not isinstance(cfg, dict):
+        if name in RESERVED_SSH_KEYS or not isinstance(cfg, dict) or is_ping_only(cfg):
             continue
         if not cfg.get("host"):
             continue

@@ -9,7 +9,7 @@ from utils.param_collectors import (
     collect_iperf_pairs,
     collect_usb_modem_targets,
 )
-from utils.targets import get_all_targets, load_interfaces, ssh_targets
+from utils.targets import get_all_targets, load_interfaces
 from utils.firmware.firmware_config import get_firmware_targets, load_firmware_config
 from fixtures.load import _is_load_host
 from fixtures.nvme import _is_nvme_host
@@ -76,7 +76,7 @@ def pytest_generate_tests(metafunc):
     if "load_target" in metafunc.fixturenames:
         targets = [
             (name, cfg["host"])
-            for name, cfg in ssh_targets(config).items()
+            for name, cfg in get_all_targets(config).items()
             if _is_load_host(name, cfg) and cfg.get("host")
         ]
         metafunc.parametrize(
@@ -90,7 +90,7 @@ def pytest_generate_tests(metafunc):
     if "nvme_target" in metafunc.fixturenames:
         targets = [
             (name, cfg["host"])
-            for name, cfg in ssh_targets(config).items()
+            for name, cfg in get_all_targets(config).items()
             if _is_nvme_host(name) and cfg.get("host")
         ]
         metafunc.parametrize(
