@@ -3,7 +3,7 @@ import pytest
 from utils.logger import logger
 
 
-def fail_test(title: str, details: str, *, dump_fn=None):
+def fail_test(title: str, details: str, *, dump_fn=None, summary: str = ""):
     """
     Единый способ завершить тест с ошибкой:
       - логирует ошибку,
@@ -17,8 +17,9 @@ def fail_test(title: str, details: str, *, dump_fn=None):
             # если дамп не удался, не падаем, просто логируем
             logger.warning("Dump function failed", exc_info=True)
 
+    header = f"{title}: {summary}" if summary else title
     msg = (
-        "\n"
+        f"{header}\n"
         f"========================== {title} ==========\n"
         f"{details}\n"
         "======================================================="

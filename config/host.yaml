@@ -5,8 +5,14 @@ ssh:
     user: user
     pass: "sdsda2020"
     interfaces:
-      - name: enp0s31f6
-        ip: 192.168.1.203
+      - name: enx00e04c187940
+        ip: 192.168.1.100
+        bandwidth: 1000
+      - name: enx00e04c680530
+        ip: 192.168.1.200
+        bandwidth: 100
+
+
       # - name: enxc84d4429e132
       #   ip: 192.168.1.200
 
@@ -19,33 +25,37 @@ ssh:
     port: 22
     user: root
     pass:
-    ping_only: true
+    ping_only: false
     expected_cpu: 8
     expected_LTE_modem: 4
+    nvme_mount: /mnt/nvme_test
 
   nvme1:
     host: 192.168.1.22
     port: 22
     user: root
     pass:
-    ping_only: true
+    ping_only: false
     expected_cpu: 8
+    nvme_mount: /mnt/nvme_test
 
   nvme2:
     host: 192.168.1.23
     port: 22
     user: root
     pass:
-    ping_only: true
+    ping_only: false
     expected_cpu: 8
+    nvme_mount:
 
   nvme3:
     host: 192.168.1.55
     port: 22
     user: root
     pass:
-    ping_only: false
+    ping_only: true
     expected_cpu: 8
+    # nvme_mount: /mnt/nvme_test
 
   # Example:
   # x1:

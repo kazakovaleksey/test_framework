@@ -29,7 +29,14 @@ jump:
 #CBU1.1
 lte1:
   img_zip:          "update_files/update_lte.zip"
-  img_name:         "nvme"
+  img_name:         "lte"
   serial_port:      "/dev/ttyUSB0"
+  loader_wait_sec:  60
+  reboot_wait_sec:  90
+
+nvme1:
+  img_zip:          "update_files/update_nvme.zip"
+  img_name:         "nvme"
+  serial_port:      "/dev/ttyUSB2"
   loader_wait_sec:  60
   reboot_wait_sec:  90

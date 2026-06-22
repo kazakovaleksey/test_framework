@@ -23,6 +23,7 @@ class UpgradeResult:
     stdout:    str
     stderr:    str
     success:   bool
+    diagnostics: str = ""
 
 
 @dataclass(slots=True)

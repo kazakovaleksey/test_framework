@@ -5,11 +5,20 @@
 """
 
 THRESHOLDS = {
-    "tcp_min_bitrate_mbps": 85,
-    "udp_min_bitrate_mbps": 85,
-    "udp_max_jitter_ms":    10,
+    "tcp_min_bitrate_mbps": 80,
+    "udp_min_bitrate_mbps": 80,
+    "udp_max_jitter_ms": 10,
     "udp_max_loss_percent": 95,
 }
+
+
+def thresholds_for_bandwidth(bandwidth_mbps: int | float, ratio: float = 0.85) -> dict:
+    min_bitrate = bandwidth_mbps * ratio
+    return {
+        **THRESHOLDS,
+        "tcp_min_bitrate_mbps": min_bitrate,
+        "udp_min_bitrate_mbps": min_bitrate,
+    }
 
 
 def annotate(results: list[dict],

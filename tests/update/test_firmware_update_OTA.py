@@ -33,9 +33,10 @@ def _fail(errors: list[str], context: str = "") -> None:
 
 @allure.feature("Firmware")
 @allure.story("OTA update")
-@allure.title("OTA firmware update: lte1")
+@allure.title("OTA firmware update: {firmware_target_name}")
 def test_ota_firmware_update(
     jump,
+    firmware_target_name,
     firmware_cfg,
     firmware_host,
     firmware_tmp_dir,
@@ -61,7 +62,7 @@ def test_ota_firmware_update(
     uname_after = None
 
     with allure.step("Precheck: таргет доступен"):
-        assert_host_reachable(jump, firmware_host, timeout=10, target_name="lte1")
+        assert_host_reachable(jump, firmware_host, timeout=10, target_name=firmware_target_name)
 
     with allure.step("Precheck: валидация firmware ZIP"):
         zip_info = check_firmware_zip(img_zip, img_name)
@@ -79,7 +80,7 @@ def test_ota_firmware_update(
                 zip_path=img_zip,
                 img_name=img_name,
                 base_tmp_dir=firmware_tmp_dir,
-                target_name="lte1",
+                target_name=firmware_target_name,
             )
             assert extract.success, f"Извлечение не удалось: {extract.error}"
             img_path = extract.img_path
@@ -115,7 +116,7 @@ def test_ota_firmware_update(
             attach_version_summary(uname_before, uname_after, expected_version)
             _fail(check_version(uname_before, uname_after, expected_version), "version")
 
-        logger.info(f"[lte1] OTA firmware update OK: {uname_after.kernel_version}")
+        logger.info(f"[{firmware_target_name}] OTA firmware update OK: {uname_after.kernel_version}")
 
     finally:
         pass

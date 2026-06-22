@@ -44,6 +44,7 @@ def fail_interface_error(
         "INTERFACE ERROR",
         f"Interface : {ifname}\nReason    : {reason}\nDetails   : {details}",
         dump_fn=dump_fn,
+        summary=f"{ifname} {reason.value}",
     )
 
 

@@ -82,21 +82,21 @@ def pytest_generate_tests(metafunc):
         metafunc.parametrize(
             "load_target",
             targets,
-            ids=[name for name, _ in targets],
+            ids=[item[0] for item in targets],
             indirect=True,
         )
         return
 
     if "nvme_target" in metafunc.fixturenames:
         targets = [
-            (name, cfg["host"])
+            (name, cfg["host"], cfg["nvme_mount"])
             for name, cfg in get_all_targets(config).items()
-            if _is_nvme_host(name) and cfg.get("host")
+            if _is_nvme_host(name, cfg) and cfg.get("host")
         ]
         metafunc.parametrize(
             "nvme_target",
             targets,
-            ids=[name for name, _ in targets],
+            ids=[item[0] for item in targets],
             indirect=True,
         )
         return

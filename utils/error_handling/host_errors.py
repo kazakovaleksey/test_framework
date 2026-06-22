@@ -65,10 +65,12 @@ def fail_host_error(
             )
 
     prefix = f"[{target_name}] " if target_name else ""
+    summary = f"{prefix}{host} {reason.value}"
     fail_test(
         "HOST ERROR",
         f"{prefix}Host   : {host}\nReason : {reason}\nDetails: {details}",
         dump_fn=dump_fn,
+        summary=summary,
     )
 
 

@@ -15,8 +15,8 @@ def nvme_summary(request) -> dict:
     return _get_nvme_summary(request.session)
 
 
-def _is_nvme_host(name: str) -> bool:
-    return "lte1" in name.lower()
+def _is_nvme_host(name: str, cfg: dict | None = None) -> bool:
+    return bool(cfg and cfg.get("nvme_mount"))
 
 
 @pytest.fixture
@@ -32,3 +32,8 @@ def nvme_target_name(nvme_target):
 @pytest.fixture
 def nvme_host(nvme_target):
     return nvme_target[1]
+
+
+@pytest.fixture
+def nvme_mount(nvme_target):
+    return nvme_target[2]

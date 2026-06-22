@@ -14,13 +14,14 @@ from utils.error_handling.host_errors import assert_host_reachable
 @allure.story("Iperf3 Tests")
 @allure.title("Пропускная способность: {server_name} <-> {client_name}")
 def test_iperf_between_hosts(jump, server_name, client_name,
-                             iperf_hosts, iperf_server, iperf_summary):
+                             iperf_hosts, iperf_version_report,
+                             iperf_server, iperf_server_factory, iperf_summary):
     """
     Запускает матрицу iperf3-тестов (TCP/UDP x прямой/обратный)
     между двумя хостами через jump.
     """
     server_cfg, client_cfg = iperf_hosts
-    server_ip = iperf_server
+    server_ip = iperf_server["host"]
     client_ip = client_cfg["host"]
     client_user = client_cfg.get("user", "root")
 
@@ -35,6 +36,12 @@ def test_iperf_between_hosts(jump, server_name, client_name,
         assert_host_reachable(jump, client_ip, timeout=10, target_ssh=jump, target_name=client_name)
 
     with allure.step("Выполнение матрицы тестов TCP/UDP"):
+        iperf_version_report(server_name, iperf_server)
+        iperf_version_report(client_name, client_cfg)
+
+        server_handle = iperf_server_factory(iperf_server)
+        server_handle.require_started()
+
         results = run_all(
             jump,
             server_ip=server_ip,

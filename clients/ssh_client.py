@@ -1,4 +1,5 @@
 import paramiko
+import time
 from paramiko.ssh_exception import SSHException
 
 from utils.logger import logger
@@ -40,13 +41,23 @@ class SSHClient:
         return f"{self._user}@{self._host}:{self._port}"
 
     def run(self, command: str, timeout: int = 60) -> tuple[int, str, str]:
+        started = time.monotonic()
         logger.info(f"[{self._label} {self.endpoint}] $ {command}")
+        logger.debug(f"[{self._label} {self.endpoint}] timeout={timeout}s")
         _, stdout, stderr = self._client.exec_command(command, timeout=timeout)
         exit_code = stdout.channel.recv_exit_status()
         out = stdout.read().decode('utf-8', errors='replace')
         err = stderr.read().decode('utf-8', errors='replace')
+        elapsed = time.monotonic() - started
 
-        logger.info(f"[{self._label} {self.endpoint}] exit={exit_code}")
+        logger.info(
+            f"[{self._label} {self.endpoint}] exit={exit_code} "
+            f"elapsed={elapsed:.2f}s stdout_len={len(out)} stderr_len={len(err)}"
+        )
+        if out:
+            logger.debug(f"[{self._label} {self.endpoint}] stdout:\n{out.rstrip()}")
+        if err:
+            logger.debug(f"[{self._label} {self.endpoint}] stderr:\n{err.rstrip()}")
         return exit_code, out, err
 
     def put_file(self, local_path: str, remote_path: str) -> tuple[bool, str]:

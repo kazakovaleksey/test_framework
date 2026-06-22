@@ -3,6 +3,7 @@ from utils.firmware.upgrade_tool import (
     wait_for_loader,
     run_upgrade_tool_ef,
     run_upgrade_tool_uf,
+    run_upgrade_tool_wl,
     run_update_util
 )
 

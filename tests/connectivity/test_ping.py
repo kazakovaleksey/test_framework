@@ -14,12 +14,12 @@ def test_ping_target(jump, config, jump_iface_name, target_name, host):
     interfaces = jump_cfg.get("interfaces", [])
 
     jump_iface = next(i for i in interfaces if i["name"] == jump_iface_name)
-    jump_bind_ip = jump_iface["ip"]
+    jump_ifname = jump_iface["name"]
 
-    logger.info(f"[{jump_iface_name} -> {target_name}] Ping {host} с jump ({jump.endpoint}), bind={jump_bind_ip}")
+    logger.info(f"[{jump_iface_name} -> {target_name}] Ping {host} from jump ({jump.endpoint}), iface={jump_ifname}")
 
     with allure.step(f"Ping {host} с jump-хоста через {jump_iface_name}"):
-        code, out, err = jump.run(f"ping -I {q(jump_bind_ip)} -c 3 {q(host)}")
+        code, out, err = jump.run(f"ping -I {q(jump_ifname)} -c 10 {q(host)}")
         logger.info(f"exit code: {code}")
         logger.info(f"stdout: {out.strip()}")
         if err:

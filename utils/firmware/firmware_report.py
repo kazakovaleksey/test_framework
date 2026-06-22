@@ -55,6 +55,7 @@ def attach_upgrade_tool_output(
         for part in (
             result.stdout,
             result.stderr,
+            result.diagnostics,
         )
         if part
     ).strip()

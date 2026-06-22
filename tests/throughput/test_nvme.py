@@ -50,7 +50,7 @@ def parse_block_size_to_mb(block_str: str) -> float:
     NVME_CASES,
 )
 def test_nvme_write_speed(
-        jump, nvme_target_name, nvme_host,
+        jump, nvme_target_name, nvme_host, nvme_mount,
         block, count, expected_speed, repeat, data_pattern,
         nvme_summary,
 ):
@@ -70,7 +70,7 @@ def test_nvme_write_speed(
         assert_host_reachable(jump, nvme_host, timeout=10, target_ssh=jump, target_name=nvme_target_name)
 
     with allure.step("Шаг 0: проверка NVMe"):
-        if not check_nvme_available(jump, nvme_target_name, nvme_host):
+        if not check_nvme_available(jump, nvme_target_name, nvme_host, nvme_mount):
             pytest.fail(f"[{nvme_target_name}] NVMe на {nvme_target_name} недоступен")
 
     results = []
@@ -82,6 +82,7 @@ def test_nvme_write_speed(
                 jump=jump,
                 target_name=nvme_target_name,
                 host=nvme_host,
+                mount_point=nvme_mount,
                 block_size_str=block,
                 count=count,
                 expected_speed=expected_speed,

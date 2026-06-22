@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from clients.ssh_client import SSHClient
@@ -7,6 +10,8 @@ from utils.firmware.firmware_config import (
     get_upgrade_tool_dir,
     load_firmware_config,
 )
+from utils.firmware.test_layer import ensure_test_layer_for_targets
+from utils.targets import get_all_targets
 
 
 @pytest.fixture(scope="session")
@@ -57,16 +62,60 @@ def jump2(config) -> SSHClient:
     client.close()
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def upgrade_tool_dir(firmware_config) -> str:
     return get_upgrade_tool_dir(firmware_config)
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def firmware_tmp_dir(firmware_config) -> str:
     return get_firmware_tmp_dir(firmware_config)
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def jump_sudo_password(config) -> str | None:
     return config.get("ssh", {}).get("jump", {}).get("pass")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def ensure_test_layer_installed(
+    request,
+    jump,
+    config,
+    firmware_config,
+    upgrade_tool_dir,
+    firmware_tmp_dir,
+    jump_sudo_password,
+):
+    targets = get_all_targets(config)
+    statuses = ensure_test_layer_for_targets(
+        jump=jump,
+        targets=targets,
+        upgrade_tool_dir=upgrade_tool_dir,
+        firmware_tmp_dir=firmware_tmp_dir,
+        sudo_password=jump_sudo_password,
+    )
+
+    report_dir = Path(request.config.rootpath) / "report"
+    report_dir.mkdir(parents=True, exist_ok=True)
+    report_path = report_dir / "test_layer_uuids.json"
+    report_path.write_text(
+        json.dumps(
+            {
+                name: {
+                    "installed": status.installed,
+                    "uuid": status.uuid,
+                    "error": status.error,
+                    "check_command": status.check_command,
+                    "check_exit_code": status.check_exit_code,
+                    "check_stdout": status.check_stdout,
+                    "check_stderr": status.check_stderr,
+                }
+                for name, status in statuses.items()
+            },
+            indent=2,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    return statuses

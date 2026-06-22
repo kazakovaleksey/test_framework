@@ -13,7 +13,7 @@ import json
 import time
 
 from utils.logger import logger
-from utils.ssh_command import ssh_command
+from utils.ssh_command import q, ssh_command
 
 TEST_DURATION = 10
 
@@ -23,6 +23,10 @@ TEST_MATRIX = (
     ("UDP", False),
     ("UDP", True),
 )
+
+
+def _format_mbps(value: int | float) -> str:
+    return f"{float(value):g}M"
 
 
 def start_iperf_server(
@@ -48,6 +52,7 @@ def start_iperf_server(
                 f"rm -f {pid_file}; "
                 f"fi"
             ),
+            connect_timeout=5,
         )
     )
 
@@ -62,6 +67,7 @@ def start_iperf_server(
                 f"--pidfile {pid_file} "
                 f"--logfile {log_file}"
             ),
+            connect_timeout=5,
         )
     )
 
@@ -77,6 +83,7 @@ def start_iperf_server(
             user=server_user,
             host=server_ip,
             remote_command=f"test -f {pid_file} && kill -0 $(cat {pid_file})",
+            connect_timeout=5,
         )
     )
 
@@ -86,6 +93,21 @@ def start_iperf_server(
         )
 
     logger.info(f"Сервер iperf3 запущен на {server_ip}")
+
+
+def get_iperf_version(jump, *, host: str | None = None, user: str = "root") -> tuple[int, str, str]:
+    command = "iperf3 --version"
+    if host:
+        return jump.run(
+            ssh_command(
+                user=user,
+                host=host,
+                remote_command=command,
+                connect_timeout=5,
+            ),
+            timeout=15,
+        )
+    return jump.run(command, timeout=15)
 
 
 def stop_iperf_server(
@@ -108,6 +130,7 @@ def stop_iperf_server(
                 f"rm -f {pid_file}; "
                 f"fi"
             ),
+            connect_timeout=5,
         )
     )
 
@@ -125,16 +148,17 @@ def run_single(
     client_user: str,
     duration: int = TEST_DURATION,
     client_on_remote: bool = False,
-    client_bind_ip: str | None = None,
+    client_bind_iface: str | None = None,
+    udp_bitrate_mbps: int | float = 1000,
 ) -> dict:
     """
     Запускает один iperf3 тест.
     """
 
-    bind_part = f" -B {client_bind_ip}" if client_bind_ip else ""
+    bind_part = f" --bind-dev {q(client_bind_iface)}" if client_bind_iface else ""
 
     base_cmd = (
-        f"iperf3 -c {server_ip}"
+        f"iperf3 -c {q(server_ip)}"
         f"{bind_part}"
         f" -t {duration}"
         f" -J"
@@ -142,7 +166,7 @@ def run_single(
     )
 
     if protocol == "UDP":
-        base_cmd += " -u -b 1G"
+        base_cmd += f" -u -b {_format_mbps(udp_bitrate_mbps)}"
 
     if reverse:
         base_cmd += " -R"
@@ -151,6 +175,7 @@ def run_single(
         user=client_user,
         host=client_ip,
         remote_command=base_cmd,
+        connect_timeout=5,
     ) if client_on_remote else base_cmd
 
     sender = server_name if reverse else client_name
@@ -171,7 +196,8 @@ def run_single(
         f"server={server_name}({server_ip}), "
         f"client={client_name}({client_ip}), "
         f"remote_client={client_on_remote}, "
-        f"bind={client_bind_ip}"
+        f"bind_iface={client_bind_iface}, "
+        f"udp_bitrate_mbps={udp_bitrate_mbps}"
     )
 
     logger.info(f"iperf3 cmd: {cmd}")
@@ -255,7 +281,8 @@ def run_all(
     client_user: str,
     duration: int = TEST_DURATION,
     client_on_remote: bool = False,
-    client_bind_ip: str | None = None,
+    client_bind_iface: str | None = None,
+    udp_bitrate_mbps: int | float = 1000,
 ) -> list[dict]:
     """
     Запускает все комбинации тестов.
@@ -276,7 +303,8 @@ def run_all(
                 client_user=client_user,
                 duration=duration,
                 client_on_remote=client_on_remote,
-                client_bind_ip=client_bind_ip,
+                client_bind_iface=client_bind_iface,
+                udp_bitrate_mbps=udp_bitrate_mbps,
             )
         )
 

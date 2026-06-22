@@ -50,6 +50,18 @@ def _tool_cmd(
     return sudo_wrap(inner, sudo_password)
 
 
+def _tool_cmd_args(
+    tool_path: str,
+    subcmd: str,
+    args: tuple[str, ...],
+    sudo_password: str | None = None,
+) -> str:
+    tool_dir = str(PurePosixPath(tool_path).parent)
+    arg_part = "".join(f" {q(arg)}" for arg in args)
+    inner = f"cd {tool_dir} && {tool_path} {subcmd}{arg_part}"
+    return sudo_wrap(inner, sudo_password)
+
+
 def ensure_upgrade_tool(
     jump,
     tool_dir:      str,
@@ -217,6 +229,8 @@ def run_upgrade_tool_uf(
 ) -> UpgradeResult:
     cmd = _tool_cmd(tool_path, "UF", img_path, sudo_password=sudo_password)
     logger.info(f"  upgrade_tool UF: {img_path}")
+    image_info = inspect_remote_image(jump, img_path)
+    logger.info("  UF image preflight:\n%s", image_info)
     code, out, err = run_on_jump(jump, cmd, timeout=3600)
 
     raw = ANSI_RE.sub("", out + err)
@@ -231,12 +245,67 @@ def run_upgrade_tool_uf(
     success = firmware_success or download_progress
 
     logger.info(f"  UF exit={code} success={success}")
+    diagnostics = ""
+    if not success:
+        ld_after = run_upgrade_tool_ld(jump, tool_path, sudo_password=sudo_password)
+        ld_raw = ANSI_RE.sub("", ld_after.stdout + ld_after.stderr)
+        diagnostics = _build_uf_failure_diagnostics(
+            img_path=img_path,
+            image_info=image_info,
+            uf_exit_code=code,
+            uf_output=raw,
+            ld_after=ld_raw,
+        )
+        logger.error("  UF failure diagnostics:\n%s", diagnostics)
     logger.info(f"  UF вывод: {raw[:600]}")
     return UpgradeResult(
         exit_code=code,
         stdout=out,
         stderr=err,
         success=success,
+        diagnostics=diagnostics,
+    )
+
+
+def run_upgrade_tool_wl(
+    jump,
+    tool_path: str,
+    address: str,
+    img_path: str,
+    sudo_password: str | None = None,
+) -> UpgradeResult:
+    cmd = _tool_cmd_args(tool_path, "wl", (address, img_path), sudo_password=sudo_password)
+    logger.info(f"  upgrade_tool wl: address={address} image={img_path}")
+    image_info = inspect_remote_image(jump, img_path)
+    logger.info("  WL image preflight:\n%s", image_info)
+    code, out, err = run_on_jump(jump, cmd, timeout=3600)
+
+    raw = ANSI_RE.sub("", out + err)
+    low = raw.lower()
+    failed = _is_fatal(raw) or "invalid" in low or "failed" in low or "error" in low
+    success = code == 0 and not failed
+
+    logger.info(f"  WL exit={code} success={success}")
+    diagnostics = ""
+    if not success:
+        ld_after = run_upgrade_tool_ld(jump, tool_path, sudo_password=sudo_password)
+        ld_raw = ANSI_RE.sub("", ld_after.stdout + ld_after.stderr)
+        diagnostics = _build_write_failure_diagnostics(
+            operation=f"wl {address}",
+            img_path=img_path,
+            image_info=image_info,
+            exit_code=code,
+            output=raw,
+            ld_after=ld_raw,
+        )
+        logger.error("  WL failure diagnostics:\n%s", diagnostics)
+    logger.info(f"  WL output: {raw[:600]}")
+    return UpgradeResult(
+        exit_code=code,
+        stdout=out,
+        stderr=err,
+        success=success,
+        diagnostics=diagnostics,
     )
 
 
@@ -244,6 +313,75 @@ def _is_fatal(raw: str) -> bool:
     """Проверяет наличие фатальных ошибок в выводе upgrade_tool."""
     low = raw.lower()
     return any(p in low for p in _FATAL_PATTERNS)
+
+
+def inspect_remote_image(jump, img_path: str) -> str:
+    cmd = (
+        f"if [ -f {q(img_path)} ]; then "
+        f"echo path={q(img_path)}; "
+        f"stat -c 'size=%s bytes mode=%A owner=%U:%G mtime=%y' {q(img_path)}; "
+        f"(file -b {q(img_path)} 2>/dev/null || true); "
+        f"(sha256sum {q(img_path)} 2>/dev/null || true); "
+        f"(xxd -l 64 -g 1 {q(img_path)} 2>/dev/null || od -An -tx1 -N64 {q(img_path)} 2>/dev/null || true); "
+        f"else echo missing={q(img_path)}; fi"
+    )
+    code, out, err = run_on_jump(jump, cmd, timeout=30)
+    return f"command: {cmd}\nexit code: {code}\nstdout:\n{out}\nstderr:\n{err}"
+
+
+def _build_uf_failure_diagnostics(
+    *,
+    img_path: str,
+    image_info: str,
+    uf_exit_code: int,
+    uf_output: str,
+    ld_after: str,
+) -> str:
+    notes = []
+    low = uf_output.lower()
+    if "invalid tag of firmware" in low:
+        notes.append(
+            "upgrade_tool rejected the image header: invalid tag of firmware. "
+            "Most likely the file is not a UF-compatible full firmware image, "
+            "or the extracted/uploaded image is corrupted/wrong."
+        )
+    if "loader" in ld_after.lower():
+        notes.append("Device is still detected in Loader mode after failed UF.")
+    if not notes:
+        notes.append("upgrade_tool UF failed; inspect UF output and image preflight below.")
+
+    return (
+        f"image: {img_path}\n"
+        f"UF exit code: {uf_exit_code}\n"
+        f"diagnosis:\n- " + "\n- ".join(notes) + "\n\n"
+        f"image preflight:\n{image_info}\n\n"
+        f"UF output:\n{uf_output}\n\n"
+        f"LD after failed UF:\n{ld_after}"
+    )
+
+
+def _build_write_failure_diagnostics(
+    *,
+    operation: str,
+    img_path: str,
+    image_info: str,
+    exit_code: int,
+    output: str,
+    ld_after: str,
+) -> str:
+    notes = [f"upgrade_tool {operation} failed; inspect output and image preflight below."]
+    if "loader" in ld_after.lower():
+        notes.append("Device is still detected in Loader mode after failed write.")
+
+    return (
+        f"operation: {operation}\n"
+        f"image: {img_path}\n"
+        f"exit code: {exit_code}\n"
+        f"diagnosis:\n- " + "\n- ".join(notes) + "\n\n"
+        f"image preflight:\n{image_info}\n\n"
+        f"output:\n{output}\n\n"
+        f"LD after failed write:\n{ld_after}"
+    )
 
 
 def run_update_util(jump, host: str, sudo_password: str | None = None) -> UpgradeResult:
