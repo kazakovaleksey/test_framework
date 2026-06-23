@@ -26,6 +26,17 @@ ssh:
         expected_cpu: 8
         expected_LTE_modem: 4
         nvme_mount:
+      wifi1:
+        host: 192.168.1.20
+        port: 22
+        user: root
+        pass:
+        ping_only: false
+        expected_cpu: 8
+        expected_wifi_adapter: 2
+        expected_wifi_txpower_dbm: # опционально
+          wlan0: 27.0 # опционально
+          wlan1: 23.0 # опционально
 
       nvme1:
         host: 192.168.1.22

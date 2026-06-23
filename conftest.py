@@ -8,6 +8,7 @@ from utils.param_collectors import (
     collect_ping_params,
     collect_iperf_pairs,
     collect_usb_modem_targets,
+    collect_wifi_adapter_targets,
 )
 from utils.targets import get_all_targets, load_interfaces
 from utils.firmware.firmware_config import get_firmware_targets, load_firmware_config
@@ -23,6 +24,7 @@ pytest_plugins = [
     "fixtures.nvme",
     "fixtures.load",
     "fixtures.lte",
+    "fixtures.wifi",
     "fixtures.firmware",
 ]
 
@@ -167,6 +169,16 @@ def pytest_generate_tests(metafunc):
         targets = collect_usb_modem_targets(config)
         metafunc.parametrize(
             "usb_modem_target",
+            targets,
+            ids=[t[0] for t in targets],
+            indirect=True,
+        )
+        return
+
+    if {"wifi_adapter_target"}.issubset(metafunc.fixturenames):
+        targets = collect_wifi_adapter_targets(config)
+        metafunc.parametrize(
+            "wifi_adapter_target",
             targets,
             ids=[t[0] for t in targets],
             indirect=True,

@@ -42,3 +42,26 @@ def collect_usb_modem_targets(config: dict) -> list[tuple[str, str, int]]:
             result.append((name, host, expected))
 
     return result
+
+
+def collect_wifi_adapter_targets(config: dict) -> list[tuple[str, str, int, dict]]:
+    ssh = config.get("ssh", {})
+    seen_hosts: set[str] = set()
+    result = []
+
+    for name, cfg in ssh.items():
+        if name in RESERVED_SSH_KEYS or not isinstance(cfg, dict) or is_ping_only(cfg):
+            continue
+        if not cfg.get("host"):
+            continue
+
+        expected = cfg.get("expected_wifi_adapter")
+        if expected is None:
+            continue
+
+        host = cfg["host"]
+        if host not in seen_hosts:
+            seen_hosts.add(host)
+            result.append((name, host, int(expected), cfg))
+
+    return result

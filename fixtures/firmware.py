@@ -94,6 +94,8 @@ def ensure_test_layer_installed(
         upgrade_tool_dir=upgrade_tool_dir,
         firmware_tmp_dir=firmware_tmp_dir,
         sudo_password=jump_sudo_password,
+        power_config=config.get("power_reboot"),
+        usb_serial_config=config.get("usb_serial", {}),
     )
 
     report_dir = Path(request.config.rootpath) / "report"

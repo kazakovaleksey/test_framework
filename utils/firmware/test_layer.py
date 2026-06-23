@@ -1,4 +1,6 @@
 from dataclasses import dataclass
+import dataclasses
+import json
 from pathlib import Path
 import zipfile
 
@@ -13,6 +15,7 @@ from utils.firmware.upgrade_tool import (
     wait_for_loader,
 )
 from utils.logger import logger
+from utils.power import run_power_reboot_cycles
 
 TEST_LAYER_ZIP = Path("update_files/appdata.zip")
 TEST_LAYER_IMG = "appdata.img"
@@ -149,6 +152,8 @@ def install_test_layer_on_target(
     tool_path: str,
     appdata_img_path: str,
     sudo_password: str | None,
+    power_config: dict | None = None,
+    usb_serial_config: dict | None = None,
     initial_status: TestLayerStatus | None = None,
     loader_wait_sec: int = 120,
     reboot_wait_sec: int = 300,
@@ -216,9 +221,26 @@ def install_test_layer_on_target(
             f"stderr:\n{wl_result.stderr[:1000]}"
         )
 
-    up_after = wait_for_host_up(jump, host, timeout_sec=reboot_wait_sec, poll_interval=5.0)
-    if not up_after.up:
-        raise RuntimeError(f"[{target_name}] target did not come back after test layer update: {up_after.error}")
+    if power_config:
+        logger.info("[%s] test layer written; running AKIP power reboot", target_name)
+        power_result = run_power_reboot_cycles(
+            power_config,
+            targets_config={target_name: {"host": host}},
+            usb_serial_config=usb_serial_config or {},
+            jump=jump,
+        )
+        allure.attach(
+            json.dumps(dataclasses.asdict(power_result), indent=2, ensure_ascii=False),
+            name=f"test_layer_power_reboot_{target_name}",
+            attachment_type=allure.attachment_type.JSON,
+        )
+        if not power_result.success:
+            raise RuntimeError(f"[{target_name}] AKIP power reboot failed after test layer update")
+    else:
+        logger.warning("[%s] power_reboot config is missing; falling back to SSH wait", target_name)
+        up_after = wait_for_host_up(jump, host, timeout_sec=reboot_wait_sec, poll_interval=5.0)
+        if not up_after.up:
+            raise RuntimeError(f"[{target_name}] target did not come back after test layer update: {up_after.error}")
 
     final_status = check_test_layer(jump, host)
     if not final_status.installed:
@@ -240,6 +262,8 @@ def ensure_test_layer_for_targets(
     upgrade_tool_dir: str,
     firmware_tmp_dir: str,
     sudo_password: str | None,
+    power_config: dict | None = None,
+    usb_serial_config: dict | None = None,
 ) -> dict[str, TestLayerStatus]:
     tool_info = ensure_upgrade_tool(jump, upgrade_tool_dir, sudo_password=sudo_password)
     if not tool_info.available:
@@ -276,6 +300,8 @@ def ensure_test_layer_for_targets(
                     tool_path=tool_info.tool_path,
                     appdata_img_path=appdata_img_path,
                     sudo_password=sudo_password,
+                    power_config=power_config,
+                    usb_serial_config=usb_serial_config,
                     initial_status=status,
                     loader_wait_sec=cfg.get("test_layer_loader_wait_sec", 120),
                     reboot_wait_sec=cfg.get("test_layer_reboot_wait_sec", 300),

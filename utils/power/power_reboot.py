@@ -38,6 +38,18 @@ class PowerRebootResult:
     elapsed_sec: float
 
 
+@dataclass(slots=True)
+class PowerVoltageCheckResult:
+    success: bool
+    test_voltage: float
+    nominal_voltage: float
+    test_cycle: PowerCycleResult
+    restore_cycle: PowerCycleResult
+    akip_idn: str
+    akip_port: str
+    elapsed_sec: float
+
+
 def ping_device(host: str, *, count: int, timeout_sec: int, jump=None) -> tuple[int, str, str]:
     cmd = ["ping", "-c", str(count), "-W", str(timeout_sec), host]
     logger.info("power reboot ping command: %s", " ".join(cmd))
@@ -152,15 +164,20 @@ def run_power_cycle(
     )
 
 
-def run_power_reboot_cycles(
+def _build_devices(targets_config: dict | None) -> list[dict]:
+    return [
+        {"name": name, "host": target["host"]}
+        for name, target in (targets_config or {}).items()
+        if isinstance(target, dict) and target.get("host")
+    ]
+
+
+def _build_psu_config(
     config: dict,
     *,
-    targets_config: dict | None = None,
     usb_serial_config: dict | None = None,
     jump=None,
-) -> PowerRebootResult:
-    started = time.monotonic()
-
+) -> tuple[AkipConfig, str]:
     akip_cfg = config.get("akip", {})
     port_reference = str(akip_cfg.get("serial_device") or akip_cfg.get("port") or "akip")
     if jump is not None:
@@ -180,6 +197,30 @@ def run_power_reboot_cycles(
         channel=akip_cfg.get("channel"),
         numeric_output=bool(akip_cfg.get("numeric_output", False)),
     )
+    return psu_config, port_resolution.path
+
+
+def _psu_context(jump, psu_config: AkipConfig):
+    psu_class = RemoteAkip1160 if jump is not None else Akip1160
+    psu_args = (jump, psu_config) if jump is not None else (psu_config,)
+    return psu_class(*psu_args)
+
+
+def run_power_reboot_cycles(
+    config: dict,
+    *,
+    targets_config: dict | None = None,
+    usb_serial_config: dict | None = None,
+    jump=None,
+) -> PowerRebootResult:
+    started = time.monotonic()
+
+    psu_config, akip_port = _build_psu_config(
+        config,
+        usb_serial_config=usb_serial_config,
+        jump=jump,
+    )
+    akip_cfg = config.get("akip", {})
     voltage = float(akip_cfg.get("voltage", 24))
     cycles_count = int(config.get("cycles", 1))
     power_off_sec = float(config.get("power_off_sec", 2))
@@ -188,19 +229,13 @@ def run_power_reboot_cycles(
     ping_cfg = config.get("ping", {})
     ping_count = int(ping_cfg.get("count", 4))
     ping_timeout_sec = int(ping_cfg.get("timeout_sec", 3))
-    devices = [
-        {"name": name, "host": target["host"]}
-        for name, target in (targets_config or {}).items()
-        if isinstance(target, dict) and target.get("host")
-    ]
+    devices = _build_devices(targets_config)
 
     if not devices:
         raise ValueError("No power reboot targets found in ssh target config")
 
     cycles: list[PowerCycleResult] = []
-    psu_class = RemoteAkip1160 if jump is not None else Akip1160
-    psu_args = (jump, psu_config) if jump is not None else (psu_config,)
-    with psu_class(*psu_args) as psu:
+    with _psu_context(jump, psu_config) as psu:
         akip_idn = psu.idn()
         logger.info("AKIP-1160 IDN: %s", akip_idn)
 
@@ -232,6 +267,73 @@ def run_power_reboot_cycles(
         success=all(cycle.success for cycle in cycles),
         cycles=cycles,
         akip_idn=akip_idn,
-        akip_port=port_resolution.path,
+        akip_port=akip_port,
+        elapsed_sec=time.monotonic() - started,
+    )
+
+
+def run_power_voltage_check(
+    config: dict,
+    *,
+    test_voltage: float,
+    targets_config: dict | None = None,
+    usb_serial_config: dict | None = None,
+    jump=None,
+) -> PowerVoltageCheckResult:
+    started = time.monotonic()
+
+    psu_config, akip_port = _build_psu_config(
+        config,
+        usb_serial_config=usb_serial_config,
+        jump=jump,
+    )
+    akip_cfg = config.get("akip", {})
+    nominal_voltage = float(akip_cfg.get("voltage", 24))
+    power_off_sec = float(config.get("power_off_sec", 2))
+    boot_wait_sec = float(config.get("boot_wait_sec", 8))
+    ping_cfg = config.get("ping", {})
+    ping_count = int(ping_cfg.get("count", 4))
+    ping_timeout_sec = int(ping_cfg.get("timeout_sec", 3))
+    devices = _build_devices(targets_config)
+
+    if not devices:
+        raise ValueError("No power voltage targets found in ssh target config")
+
+    with _psu_context(jump, psu_config) as psu:
+        akip_idn = psu.idn()
+        logger.info("AKIP-1160 IDN: %s", akip_idn)
+
+        test_cycle = run_power_cycle(
+            psu=psu,
+            index=1,
+            voltage=float(test_voltage),
+            power_off_sec=power_off_sec,
+            boot_wait_sec=boot_wait_sec,
+            devices=devices,
+            ping_count=ping_count,
+            ping_timeout_sec=ping_timeout_sec,
+            jump=jump,
+        )
+
+        restore_cycle = run_power_cycle(
+            psu=psu,
+            index=2,
+            voltage=nominal_voltage,
+            power_off_sec=power_off_sec,
+            boot_wait_sec=boot_wait_sec,
+            devices=devices,
+            ping_count=ping_count,
+            ping_timeout_sec=ping_timeout_sec,
+            jump=jump,
+        )
+
+    return PowerVoltageCheckResult(
+        success=test_cycle.success and restore_cycle.success,
+        test_voltage=float(test_voltage),
+        nominal_voltage=nominal_voltage,
+        test_cycle=test_cycle,
+        restore_cycle=restore_cycle,
+        akip_idn=akip_idn,
+        akip_port=akip_port,
         elapsed_sec=time.monotonic() - started,
     )
