@@ -12,6 +12,7 @@ from utils.firmware.firmware_config import (
 )
 from utils.firmware.test_layer import ensure_test_layer_for_targets
 from utils.targets import get_all_targets
+from utils.target_filter import filter_target_dict, get_selected_targets
 
 
 @pytest.fixture(scope="session")
@@ -87,7 +88,7 @@ def ensure_test_layer_installed(
     firmware_tmp_dir,
     jump_sudo_password,
 ):
-    targets = get_all_targets(config)
+    targets = filter_target_dict(get_all_targets(config), get_selected_targets(request.config))
     statuses = ensure_test_layer_for_targets(
         jump=jump,
         targets=targets,

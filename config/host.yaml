@@ -24,8 +24,11 @@ ssh:
         pass:
         ping_only: false
         expected_cpu: 8
-        expected_LTE_modem: 4
         nvme_mount:
+        checks:
+          lte:
+            modems: 4
+
       wifi1:
         host: 192.168.1.20
         port: 22
@@ -33,10 +36,12 @@ ssh:
         pass:
         ping_only: false
         expected_cpu: 8
-        expected_wifi_adapter: 2
-        expected_wifi_txpower_dbm: # опционально
-          wlan0: 27.0 # опционально
-          wlan1: 23.0 # опционально
+        checks:
+          wifi:
+            adapters: 2
+            txpower_dbm:
+              wlan0: 27.0
+              wlan1: 23.0
 
       nvme1:
         host: 192.168.1.22
@@ -69,8 +74,15 @@ ssh:
         pass:
         ping_only: false
         expected_cpu: 8
-        expected_LTE_modem: 4
         nvme_mount: /mnt/nvme_test
+        checks:
+          lte:
+            modems: 4
+          wifi:
+            adapters: 2
+            txpower_dbm:
+              wlan0: 27.0
+              wlan1: 23.0
 
       v2x1:
         host: 192.168.1.22

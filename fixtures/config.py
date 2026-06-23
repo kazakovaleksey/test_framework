@@ -35,12 +35,26 @@ def device_id(request):
     return request.config.getoption("--device-id")
 
 
+@pytest.fixture(scope="session")
+def selected_targets(request) -> set[str]:
+    from utils.target_filter import get_selected_targets
+
+    return get_selected_targets(request.config)
+
+
 def pytest_addoption(parser):
     parser.addoption(
         "--device-id",
         action="store",
         default="default",
         help="Идентификатор устройства",
+    )
+    parser.addoption(
+        "--target",
+        action="append",
+        default=[],
+        metavar="NAME[,NAME...]",
+        help="Run only tests parametrized for selected target host(s), e.g. --target lte1 or --target lte1,nvme1",
     )
 
 @pytest.fixture(scope="session")

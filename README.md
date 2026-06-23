@@ -54,7 +54,24 @@ or:
 active_cbu: cbu2_0
 ```
 
+Target-specific connectivity expectations are configured under each host:
 
+```yaml
+lte1:
+  host: 192.168.1.1
+  checks:
+    lte:
+      modems: 4
+
+wifi1:
+  host: 192.168.1.20
+  checks:
+    wifi:
+      adapters: 2
+      txpower_dbm:
+        wlan0: 27.0
+        wlan1: 23.0
+```
 
 ## Running Tests
 
@@ -74,6 +91,17 @@ pytest tests/throughput/test_nvme.py
 pytest tests/update
 pytest tests/power
 ```
+
+Run only selected target host(s):
+
+```bash
+pytest tests/update/test_firmware_update_USB.py --device-id=cbu1.1_19 --target lte1 --alluredir=allure-results
+pytest tests/connectivity --target lte1,nvme1
+pytest tests/connectivity --target lte1 --target nvme1
+```
+
+`--target` filters parametrized target tests during collection. For target-to-target
+iperf tests both sides must be selected, so use at least two targets.
 
 Markers:
 

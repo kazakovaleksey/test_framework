@@ -1,42 +1,33 @@
-'''
-test_interface_is_up	Все интерфейсы из конфига host.yaml в состоянии UP на таргете
-'''
 import allure
 from paramiko.ssh_exception import SSHException
 
-from utils.error_handling import (
-    fail_ssh_error,
-    assert_interface_up,
+from utils.connectivity.interface import (
+    attach_interface_status,
+    get_interface_status,
+    validate_interface_is_up,
 )
+from utils.error_handling import fail_ssh_error
 from utils.logger import logger
-from utils.network import show_interface
 
 
 @allure.feature("Connectivity")
 @allure.story("Interface UP on target")
 def test_interface_is_up(interface, target_ssh):
     logger.info(
-        f"Проверка {interface.name} ({interface.ifname})"
-        + (f" {interface.cidr}" if interface.cidr else "")
+        "Check %s (%s)%s",
+        interface.name,
+        interface.ifname,
+        f" {interface.cidr}" if interface.cidr else "",
     )
 
-    with allure.step(f"Таргет {interface.target}: {target_ssh.target_endpoint}"):
+    with allure.step(f"Target {interface.target}: {target_ssh.target_endpoint}"):
         try:
-            result = show_interface(target_ssh, interface.ifname)
+            result = get_interface_status(target_ssh, interface)
         except (SSHException, OSError) as exc:
             fail_ssh_error(interface.ifname, exc, target_ssh=target_ssh)
             return
 
-        allure.attach(
-            result.output,
-            name="ip_link_output",
-            attachment_type=allure.attachment_type.TEXT,
-        )
+        attach_interface_status(result)
+        validate_interface_is_up(interface, result, target_ssh=target_ssh)
 
-        assert_interface_up(
-            interface.ifname,
-            result,
-            target_ssh=target_ssh,
-        )
-
-    logger.info(f"[{interface.target}] {interface.ifname} — UP")
+    logger.info("[%s] %s is UP", interface.target, interface.ifname)

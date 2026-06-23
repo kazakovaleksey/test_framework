@@ -45,25 +45,64 @@ class SerialLogger:
         self._pid:     str | None = None
         self._thread:  threading.Thread | None = None
         self._log_file = f"/tmp/picocom_{port.replace('/', '_')}.log"
+        self._debug_file = f"/tmp/picocom_{port.replace('/', '_')}.debug.log"
 
     def start(self) -> None:
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
         time.sleep(1)   # даём picocom стартовать
         logger.info(f"  SerialLogger: {self._port} @ {self._baud}")
+        if self._pid:
+            ps_cmd = f"ps -p {q(self._pid)} -o pid=,stat=,cmd= 2>/dev/null || true"
+            code, out, err = run_on_jump(
+                self._jump,
+                sudo_wrap(ps_cmd, self._sudo_pwd),
+                timeout=10,
+            )
+            logger.info(
+                "  SerialLogger process check: exit=%s pid=%s output=%r stderr=%r",
+                code,
+                self._pid,
+                out.strip(),
+                err.strip(),
+            )
+            if not out.strip():
+                logger.warning("  SerialLogger picocom process is not running after start")
+                debug = self._read_debug_log()
+                if debug:
+                    logger.warning("  SerialLogger picocom debug:\n%s", debug.strip())
+        else:
+            logger.warning("  SerialLogger did not receive picocom PID")
+            debug = self._read_debug_log()
+            if debug:
+                logger.warning("  SerialLogger picocom debug:\n%s", debug.strip())
 
     def _run(self) -> None:
         inner = (
-            f"picocom -b {self._baud} {q(self._port)} "
-            f"--logfile {q(self._log_file)} > /dev/null 2>&1 & echo $!"
+            f"rm -f {q(self._log_file)} {q(self._debug_file)}; "
+            f"setsid sh -c "
+            f"{q(f'tail -f /dev/null | picocom -b {self._baud} {q(self._port)} --logfile {q(self._log_file)}')} "
+            f"> {q(self._debug_file)} 2>&1 & echo $!"
         )
         cmd = sudo_wrap(inner, self._sudo_pwd)
         try:
-            _, out, _ = run_on_jump(self._jump, cmd, timeout=20)
+            code, out, err = run_on_jump(self._jump, cmd, timeout=20)
             self._pid = out.strip() or None
-            logger.info(f"  picocom PID={self._pid}")
+            logger.info(f"  picocom start exit={code} PID={self._pid} stderr={err.strip()!r}")
         except Exception as exc:
             logger.warning(f"  SerialLogger._run: {exc!r}")
+
+    def _read_debug_log(self) -> str:
+        cmd = f"cat {q(self._debug_file)} 2>/dev/null || true"
+        try:
+            _, out, err = run_on_jump(
+                self._jump,
+                sudo_wrap(cmd, self._sudo_pwd),
+                timeout=10,
+            )
+        except Exception as exc:
+            return f"failed to read picocom debug log: {exc!r}"
+        return (out or err or "").strip()
 
     def wait_for_pattern(
         self,
@@ -76,9 +115,10 @@ class SerialLogger:
         deadline = time.monotonic() + timeout_sec
 
         while time.monotonic() < deadline:
+            cmd = f"cat {q(self._log_file)} 2>/dev/null"
             code, out, _ = run_on_jump(
                 self._jump,
-                f"cat {q(self._log_file)} 2>/dev/null",
+                sudo_wrap(cmd, self._sudo_pwd),
                 timeout=10,
             )
             if code == 0 and pattern.search(ANSI_RE.sub("", out)):
@@ -116,20 +156,64 @@ class SerialLogger:
     def stop(self) -> list[str]:
         """Останавливает picocom, возвращает сырые строки лога."""
         if self._pid:
-            run_on_jump(
-                self._jump,
-                f"kill {q(self._pid)} 2>/dev/null || true",
-                timeout=10,
-            )
+            pid = int(self._pid)
+            kill_cmd = f"kill -TERM -- -{pid} 2>/dev/null || kill {pid} 2>/dev/null || true"
+            run_on_jump(self._jump, sudo_wrap(kill_cmd, self._sudo_pwd), timeout=10)
         if self._thread:
             self._thread.join(timeout=5)
 
-        _, out, _ = run_on_jump(
+        collect_cmd = (
+            f"echo '__SERIAL_LOG_STAT__'; "
+            f"ls -l {q(self._log_file)} 2>&1 || true; "
+            f"echo '__SERIAL_LOG_BODY__'; "
+            f"cat {q(self._log_file)} 2>/dev/null || true; "
+            f"echo '__SERIAL_LOG_END__'; "
+            f"echo '__PICOCOM_DEBUG_STAT__'; "
+            f"ls -l {q(self._debug_file)} 2>&1 || true; "
+            f"echo '__PICOCOM_DEBUG_BODY__'; "
+            f"cat {q(self._debug_file)} 2>/dev/null || true; "
+            f"echo '__PICOCOM_DEBUG_END__'; "
+            f"rm -f {q(self._log_file)} {q(self._debug_file)} 2>/dev/null || true"
+        )
+        code, out, err = run_on_jump(
             self._jump,
-            f"cat {q(self._log_file)} 2>/dev/null; rm -f {q(self._log_file)}",
+            sudo_wrap(collect_cmd, self._sudo_pwd),
             timeout=20,
         )
-        lines  = out.splitlines() if out else []
+        logger.info(
+            "  SerialLogger collect: exit=%s stdout_len=%s stderr_len=%s",
+            code,
+            len(out or ""),
+            len(err or ""),
+        )
+        if err:
+            logger.warning("  SerialLogger collect stderr: %s", err.strip())
+
+        collect_output = out or ""
+        raw_body = collect_output
+        if "__SERIAL_LOG_BODY__" in raw_body:
+            raw_body = raw_body.split("__SERIAL_LOG_BODY__", 1)[1]
+        if "__SERIAL_LOG_END__" in raw_body:
+            raw_body = raw_body.split("__SERIAL_LOG_END__", 1)[0]
+        raw_body = raw_body.strip("\n")
+
+        lines  = raw_body.splitlines() if raw_body else []
+        if not lines:
+            debug_body = collect_output
+            if "__PICOCOM_DEBUG_BODY__" in debug_body:
+                debug_body = debug_body.split("__PICOCOM_DEBUG_BODY__", 1)[1]
+            if "__PICOCOM_DEBUG_END__" in debug_body:
+                debug_body = debug_body.split("__PICOCOM_DEBUG_END__", 1)[0]
+            debug_body = debug_body.strip()
+            lines = [
+                "[serial log empty]",
+                "collect stdout:",
+                collect_output.strip() or "(empty)",
+                "collect stderr:",
+                err.strip() or "(empty)",
+                "picocom debug:",
+                debug_body or "(empty)",
+            ]
         pretty = self.format_serial_log(lines)
 
         logger.info(
