@@ -1,0 +1,26 @@
+# Passive udev-based aliases. Prefer /dev/serial/by-id when it is available;
+# direct /dev/ttyUSB* names are intentionally not used because they can shift.
+akip:
+  match:
+    ID_USB_DRIVER: ch341
+  prefer: by-id
+
+lte_console:
+  match:
+    ID_SERIAL_SHORT: DQ01PV4F
+  prefer: by-id
+
+nvme_console:
+  match:
+    ID_SERIAL_SHORT: DQ01PWYX
+  prefer: by-id
+
+cpu1_console:
+  match:
+    ID_SERIAL_SHORT: DQ01PV4F
+  prefer: by-id
+
+cpu2_console:
+  match:
+    ID_SERIAL_SHORT: DQ01PWYX
+  prefer: by-id

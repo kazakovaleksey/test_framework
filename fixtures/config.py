@@ -40,7 +40,7 @@ def pytest_addoption(parser):
         "--device-id",
         action="store",
         default="default",
-        help="Идентификатор устройства (например: lab-1, office-2)",
+        help="Идентификатор устройства",
     )
 
 @pytest.fixture(scope="session")

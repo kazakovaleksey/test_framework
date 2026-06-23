@@ -1,66 +1,94 @@
+active_cbu: cbu1_1
+
 ssh:
-  jump:
-    host: 10.109.1.188  # 192.168.1.189 10.109.1.188
-    port: 22
-    user: user
-    pass: "sdsda2020"
-    interfaces:
-      - name: enx00e04c187940
-        ip: 192.168.1.100
-        bandwidth: 1000
-      - name: enx00e04c680530
-        ip: 192.168.1.200
-        bandwidth: 100
+  common:
+    jump:
+      host: 10.109.1.188  # 192.168.1.189 10.109.1.188
+      port: 22
+      user: user
+      pass: "sdsda2020"
+      interfaces:
+        - name: enx00e04c187940
+          ip: 192.168.1.100
+          bandwidth: 1000
+        - name: enx00e04c680530
+          ip: 192.168.1.200
+          bandwidth: 100
 
+  profiles:
+    cbu1_1:
+      lte1:
+        host: 192.168.1.1
+        port: 22
+        user: root
+        pass:
+        ping_only: false
+        expected_cpu: 8
+        expected_LTE_modem: 4
+        nvme_mount:
 
-      # - name: enxc84d4429e132
-      #   ip: 192.168.1.200
+      nvme1:
+        host: 192.168.1.22
+        port: 22
+        user: root
+        pass:
+        ping_only: false
+        expected_cpu: 8
+        nvme_mount: /mnt/nvme_test
 
-  # Set ping_only: true for hosts that must participate only in ping tests.
-  # Non-ping tests use only targets where ping_only is false or omitted.
+      mcu_main:
+        host: 192.168.1.24
+        port: 22
+        user: root
+        pass:
+        ping_only: true
 
-  # CBU1.1
-  lte1:
-    host: 192.168.1.1
-    port: 22
-    user: root
-    pass:
-    ping_only: false
-    expected_cpu: 8
-    expected_LTE_modem: 4
-    nvme_mount: /mnt/nvme_test
+      mcu_gnss:
+        host: 192.168.1.25
+        port: 22
+        user: root
+        pass:
+        ping_only: true
 
-  nvme1:
-    host: 192.168.1.22
-    port: 22
-    user: root
-    pass:
-    ping_only: false
-    expected_cpu: 8
-    nvme_mount: /mnt/nvme_test
+    cbu2_0:
+      lte1:
+        host: 192.168.1.1
+        port: 22
+        user: root
+        pass:
+        ping_only: false
+        expected_cpu: 8
+        expected_LTE_modem: 4
+        nvme_mount: /mnt/nvme_test
 
-  nvme2:
-    host: 192.168.1.23
-    port: 22
-    user: root
-    pass:
-    ping_only: false
-    expected_cpu: 8
-    nvme_mount:
+      v2x1:
+        host: 192.168.1.22
+        port: 22
+        user: root
+        pass:
+        ping_only: false
+        expected_cpu: 8
+        nvme_mount:
 
-  nvme3:
-    host: 192.168.1.55
-    port: 22
-    user: root
-    pass:
-    ping_only: true
-    expected_cpu: 8
-    # nvme_mount: /mnt/nvme_test
+      v2x2:
+        host: 192.168.1.23
+        port: 22
+        user: root
+        pass:
+        ping_only: false
+        expected_cpu: 8
+        nvme_mount:
 
-  # Example:
-  # x1:
-  #   host: 192.168.1.50
-  #   port: 22
-  #   user: root
-  #   pass:
-  #   ping_only: true
+      mcu_main:
+        host: 192.168.1.24
+        port: 22
+        user: root
+        pass:
+        ping_only: true
+
+      mcu_gnss:
+        host: 192.168.1.25
+        port: 22
+        user: root
+        pass:
+        ping_only: true

@@ -3,6 +3,8 @@ from pathlib import Path
 
 import yaml
 
+from utils.config_loader import selected_cbu
+
 DEFAULT_FIRMWARE_CONFIG_PATH = "config/firmware.yaml"
 
 
@@ -15,7 +17,21 @@ def load_firmware_config() -> dict:
     if not path.exists():
         raise FileNotFoundError(f"Firmware конфиг не найден: {path.resolve()}")
     with path.open(encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
+        cfg = yaml.safe_load(f) or {}
+
+    profiles = cfg.get("profiles")
+    if not isinstance(profiles, dict):
+        return cfg
+
+    profile_name = str(cfg.get("active_cbu") or selected_cbu())
+    profile = profiles.get(profile_name)
+    if not isinstance(profile, dict):
+        known = ", ".join(sorted(str(name) for name in profiles.keys()))
+        raise ValueError(f"Firmware profile '{profile_name}' not found. Known profiles: {known}")
+
+    result = {"jump": cfg.get("jump", {})}
+    result.update(profile)
+    return result
 
 
 def get_jump_config(firmware_cfg: dict) -> dict:

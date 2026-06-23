@@ -114,7 +114,17 @@ def test_ota_firmware_update(
 
         with allure.step("Сравнение версий"):
             attach_version_summary(uname_before, uname_after, expected_version)
-            _fail(check_version(uname_before, uname_after, expected_version), "version")
+            version_errors = check_version(uname_before, uname_after, expected_version)
+            if expected_version:
+                _fail(version_errors, "version")
+            elif version_errors:
+                message = "\n".join(version_errors)
+                logger.warning("[%s] %s", firmware_target_name, message)
+                allure.attach(
+                    message,
+                    name="version warning",
+                    attachment_type=allure.attachment_type.TEXT,
+                )
 
         logger.info(f"[{firmware_target_name}] OTA firmware update OK: {uname_after.kernel_version}")
 

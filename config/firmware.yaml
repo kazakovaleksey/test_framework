@@ -1,42 +1,37 @@
-# Привязка по имени секции совпадает с host.yaml
+# Firmware settings are selected by active_cbu from config/host.yaml.
 jump:
-  upgrade_tool_dir: "/home/user/upgrade_tool"   # куда клонируем upgrade_tool
-  firmware_tmp_dir:  "/home/user/firmware_update"  # куда копируем и извлекаем прошивку
+  upgrade_tool_dir: "/home/user/upgrade_tool"
+  firmware_tmp_dir: "/home/user/firmware_update"
 
-#CBU2.0
+profiles:
+  cbu1_1:
+    lte1:
+      img_zip: "update_files/update_lte.zip"
+      img_name: "lte"
+      serial_port: "lte_console"
+      loader_wait_sec: 60
+      reboot_wait_sec: 90
 
-#lte1:
-#  img_zip:          "update_files/update_lte_cbu2.0.zip"   # локальный zip-архив
-#  img_name:         "cpu1"                  # содержит имя .img внутри архива
-#  serial_port:      "/dev/ttyUSB0"                    # порт picocom на jump
-#  loader_wait_sec:  60                                # ждать после reboot loader
-#  reboot_wait_sec:  90                                # ждать после прошивки
-#  expected_version:           # опционально
+    nvme1:
+      img_zip: "update_files/update_nvme.zip"
+      img_name: "nvme"
+      serial_port: "nvme_console"
+      loader_wait_sec: 60
+      reboot_wait_sec: 90
 
+  cbu2_0:
+    lte1:
+      img_zip: "update_files/update_lte_cbu2.0.zip"
+      img_name: "cpu1"
+      serial_port: "cpu1_console"
+      loader_wait_sec: 60
+      reboot_wait_sec: 90
+      expected_version:
 
-#v2x1:
-#  img_zip:          "update_files/update_v2x_cbu2.0.zip"   # локальный zip-архив
-#  img_name:         "cpu2"                  # содержит имя .img внутри архива
-#  serial_port:      "/dev/ttyUSB0"                    # порт picocom на jump
-#  loader_wait_sec:  60                                # ждать после reboot loader
-#  reboot_wait_sec:  90                                # ждать после прошивки
-#  expected_version:           # опционально
-
-
-
-
-
-#CBU1.1
-lte1:
-  img_zip:          "update_files/update_lte.zip"
-  img_name:         "lte"
-  serial_port:      "/dev/ttyUSB0"
-  loader_wait_sec:  60
-  reboot_wait_sec:  90
-
-nvme1:
-  img_zip:          "update_files/update_nvme.zip"
-  img_name:         "nvme"
-  serial_port:      "/dev/ttyUSB2"
-  loader_wait_sec:  60
-  reboot_wait_sec:  90
+    v2x1:
+      img_zip: "update_files/update_v2x_cbu2.0.zip"
+      img_name: "cpu2"
+      serial_port: "cpu2_console"
+      loader_wait_sec: 60
+      reboot_wait_sec: 90
+      expected_version:

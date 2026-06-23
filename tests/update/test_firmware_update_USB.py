@@ -16,9 +16,11 @@ USB Firmware Update Test
 13.  uname -a после, сравнение версии
 """
 import allure
+import json
 import pytest
 
 from utils.logger import logger
+from utils.usb_serial import resolve_remote_usb_serial_reference
 from utils.firmware import (
     ensure_upgrade_tool,
     extract_firmware,
@@ -62,13 +64,14 @@ def test_usb_firmware_update(
     firmware_target_name,
     firmware_cfg,
     firmware_host,
+    config,
     upgrade_tool_dir,
     firmware_tmp_dir,
     jump_sudo_password,
 ):
     img_zip          = firmware_cfg["img_zip"]
     img_name         = firmware_cfg["img_name"]
-    serial_port      = firmware_cfg["serial_port"]
+    serial_reference = firmware_cfg["serial_port"]
     loader_wait_sec  = firmware_cfg.get("loader_wait_sec", 120)
     reboot_wait_sec  = firmware_cfg.get("reboot_wait_sec", 300)
     expected_version = firmware_cfg.get("expected_version")
@@ -101,6 +104,24 @@ def test_usb_firmware_update(
         )
         tool_path = tool_info.tool_path
         logger.info(f"[{firmware_target_name}] tool_path={tool_path}")
+
+    with allure.step(f"Precheck: resolve serial port {serial_reference} on jump2"):
+        try:
+            serial_resolution = resolve_remote_usb_serial_reference(
+                jump2,
+                str(serial_reference),
+                config.get("usb_serial", {}),
+            )
+        except Exception as exc:
+            pytest.fail(f"[{firmware_target_name}] serial port resolve failed: {exc}")
+
+        serial_port = serial_resolution.path
+        logger.info("[%s] serial port resolved: %s", firmware_target_name, serial_resolution.summary())
+        allure.attach(
+            json.dumps(serial_resolution.as_dict(), indent=2, ensure_ascii=False),
+            name=f"{firmware_target_name} serial port",
+            attachment_type=allure.attachment_type.JSON,
+        )
 
     # ------------------------------------------------------------------
     # 3. Precheck: ZIP валиден
