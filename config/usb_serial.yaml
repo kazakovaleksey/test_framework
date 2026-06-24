@@ -12,6 +12,10 @@ lte_console:
 
 nvme_console:
   match:
+    ID_SERIAL_SHORT: DQ01PY1I
+  prefer: by-id
+wifi_console:
+  match:
     ID_SERIAL_SHORT: DQ01PWYX
   prefer: by-id
 

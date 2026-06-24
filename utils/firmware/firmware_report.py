@@ -9,6 +9,7 @@ from utils.firmware.models import (
     HostUpResult,
     UnameResult,
     ZipCheckResult,
+    ExtractResult,
 )
 
 
@@ -122,6 +123,20 @@ def attach_zip_info(zip_info: ZipCheckResult) -> None:
         name="ZIP info",
         attachment_type=allure.attachment_type.TEXT,
     )
+
+
+def attach_extract_info(result: ExtractResult, name: str = "firmware extraction info") -> None:
+    _attach_json(
+        {
+            "success": result.success,
+            "img_path": result.img_path,
+            "work_dir": result.work_dir,
+            "error": result.error,
+            "diagnostics": result.diagnostics or {},
+        },
+        name,
+    )
+
 
 def attach_update_util_output(
     result: UpgradeResult,

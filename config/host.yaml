@@ -11,11 +11,14 @@ ssh:
         - name: enx00e04c187940
           ip: 192.168.1.100
           bandwidth: 1000
+          port: Conn1_1
         - name: enx00e04c680530
           ip: 192.168.1.200
           bandwidth: 100
+          port: Conn1_2
 
   profiles:
+####################CBU1.1###########################
     cbu1_1:
       lte1:
         host: 192.168.1.1
@@ -28,6 +31,8 @@ ssh:
         checks:
           lte:
             modems: 4
+          hsm:
+            available: true
 
       wifi1:
         host: 192.168.1.20
@@ -65,7 +70,7 @@ ssh:
         user: root
         pass:
         ping_only: true
-
+####################CBU2.0###########################
     cbu2_0:
       lte1:
         host: 192.168.1.1
@@ -78,6 +83,8 @@ ssh:
         checks:
           lte:
             modems: 4
+          hsm:
+            available: true
           wifi:
             adapters: 2
             txpower_dbm:
@@ -92,7 +99,12 @@ ssh:
         ping_only: false
         expected_cpu: 8
         nvme_mount:
-
+        checks:
+          wifi:
+            adapters: 2
+            txpower_dbm:
+              wlan0: 27.0
+              wlan1: 23.0
       v2x2:
         host: 192.168.1.23
         port: 22
@@ -101,6 +113,12 @@ ssh:
         ping_only: false
         expected_cpu: 8
         nvme_mount:
+        checks:
+          wifi:
+            adapters: 2
+            txpower_dbm:
+              wlan0: 27.0
+              wlan1: 23.0
 
       mcu_main:
         host: 192.168.1.24

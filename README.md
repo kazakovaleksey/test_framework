@@ -56,23 +56,6 @@ active_cbu: cbu2_0
 
 Target-specific connectivity expectations are configured under each host:
 
-```yaml
-lte1:
-  host: 192.168.1.1
-  checks:
-    lte:
-      modems: 4
-
-wifi1:
-  host: 192.168.1.20
-  checks:
-    wifi:
-      adapters: 2
-      txpower_dbm:
-        wlan0: 27.0
-        wlan1: 23.0
-```
-
 ## Running Tests
 
 Run all tests with Allure results:

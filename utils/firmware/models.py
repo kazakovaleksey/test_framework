@@ -15,6 +15,7 @@ class ExtractResult:
     img_path: str | None
     work_dir: str
     error:    str | None = None
+    diagnostics: dict | None = None
 
 
 @dataclass(slots=True)

@@ -19,6 +19,7 @@ from utils.firmware.firmware_report import (
     attach_uname,
     attach_update_util_output,
     attach_zip_info,
+    attach_extract_info,
     attach_version_summary,
     attach_host_up,
 )
@@ -82,6 +83,7 @@ def test_ota_firmware_update(
                 base_tmp_dir=firmware_tmp_dir,
                 target_name=firmware_target_name,
             )
+            attach_extract_info(extract)
             assert extract.success, f"Извлечение не удалось: {extract.error}"
             img_path = extract.img_path
 

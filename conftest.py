@@ -9,6 +9,7 @@ from utils.param_collectors import (
     collect_iperf_pairs,
     collect_usb_modem_targets,
     collect_wifi_adapter_targets,
+    collect_hsm_targets,
 )
 from utils.targets import get_all_targets, load_interfaces
 from utils.firmware.firmware_config import get_firmware_targets, load_firmware_config
@@ -26,6 +27,7 @@ pytest_plugins = [
     "fixtures.load",
     "fixtures.lte",
     "fixtures.wifi",
+    "fixtures.hsm",
     "fixtures.firmware",
 ]
 
@@ -213,6 +215,20 @@ def pytest_generate_tests(metafunc):
         )
         metafunc.parametrize(
             "wifi_adapter_target",
+            targets,
+            ids=[t.name for t in targets],
+            indirect=True,
+        )
+        return
+
+    if {"hsm_target"}.issubset(metafunc.fixturenames):
+        targets = filter_items_by_target(
+            collect_hsm_targets(config),
+            selected_targets,
+            lambda item: item.name,
+        )
+        metafunc.parametrize(
+            "hsm_target",
             targets,
             ids=[t.name for t in targets],
             indirect=True,

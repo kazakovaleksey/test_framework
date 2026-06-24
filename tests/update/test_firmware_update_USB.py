@@ -42,6 +42,7 @@ from utils.firmware.firmware_report import (
     attach_upgrade_tool_output,
     attach_zip_info,
     attach_tool_info,
+    attach_extract_info,
     attach_serial_log,
     attach_version_summary,
     attach_host_up,
@@ -153,6 +154,7 @@ def test_usb_firmware_update(
                 base_tmp_dir=firmware_tmp_dir,
                 target_name=firmware_target_name,
             )
+            attach_extract_info(extract)
             assert extract.success, (
                 f"[{firmware_target_name}] Извлечение не удалось: {extract.error}"
             )

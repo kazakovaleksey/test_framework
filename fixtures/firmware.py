@@ -83,18 +83,15 @@ def ensure_test_layer_installed(
     request,
     jump,
     config,
-    firmware_config,
-    upgrade_tool_dir,
-    firmware_tmp_dir,
-    jump_sudo_password,
 ):
+    firmware_cfg = load_firmware_config()
     targets = filter_target_dict(get_all_targets(config), get_selected_targets(request.config))
     statuses = ensure_test_layer_for_targets(
         jump=jump,
         targets=targets,
-        upgrade_tool_dir=upgrade_tool_dir,
-        firmware_tmp_dir=firmware_tmp_dir,
-        sudo_password=jump_sudo_password,
+        upgrade_tool_dir=get_upgrade_tool_dir(firmware_cfg),
+        firmware_tmp_dir=get_firmware_tmp_dir(firmware_cfg),
+        sudo_password=config.get("ssh", {}).get("jump", {}).get("pass"),
         power_config=config.get("power_reboot"),
         usb_serial_config=config.get("usb_serial", {}),
     )

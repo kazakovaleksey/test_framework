@@ -10,3 +10,4 @@ class ConnectivityTarget:
     expected_lte_modems: int | None = None
     expected_wifi_adapters: int | None = None
     expected_wifi_txpower_dbm: Any = None
+    expected_hsm_available: bool | None = None

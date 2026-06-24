@@ -18,6 +18,12 @@ profiles:
       serial_port: "nvme_console"
       loader_wait_sec: 60
       reboot_wait_sec: 90
+    wifi1:
+      img_zip: "update_files/update_wifi.zip"
+      img_name: "wifi"
+      serial_port: "wifi_console"
+      loader_wait_sec: 60
+      reboot_wait_sec: 90
 
   cbu2_0:
     lte1:

@@ -77,6 +77,12 @@ def _collect_targets_with_expected(
                     "txpower_dbm",
                     "expected_wifi_txpower_dbm",
                 ),
+                expected_hsm_available=bool(_expected(
+                    cfg,
+                    "hsm",
+                    "available",
+                    "expected_HSM_available",
+                )),
             )
         )
 
@@ -99,3 +105,13 @@ def collect_wifi_adapter_targets(config: dict) -> list[ConnectivityTarget]:
         key="adapters",
         legacy_key="expected_wifi_adapter",
     )
+
+
+def collect_hsm_targets(config: dict) -> list[ConnectivityTarget]:
+    targets = _collect_targets_with_expected(
+        config,
+        section="hsm",
+        key="available",
+        legacy_key="expected_HSM_available",
+    )
+    return [target for target in targets if target.expected_hsm_available]

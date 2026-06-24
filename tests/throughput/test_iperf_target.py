@@ -5,6 +5,11 @@ import allure
 
 from utils.iperf.iperf_runner import run_all
 from utils.iperf.iperf_checks import annotate, assert_all_passed
+from utils.iperf.diagnostics import (
+    add_rgmii_delaylines_to_results,
+    attach_rgmii_delaylines,
+    collect_rgmii_delaylines,
+)
 from utils.iperf.iperf_report import attach_pair
 from utils.logger import logger
 from utils.error_handling.host_errors import assert_host_reachable
@@ -42,6 +47,15 @@ def test_iperf_between_hosts(jump, server_name, client_name,
         server_handle = iperf_server_factory(iperf_server)
         server_handle.require_started()
 
+        rgmii_delaylines = collect_rgmii_delaylines(
+            jump,
+            {
+                server_name: server_cfg,
+                client_name: client_cfg,
+            },
+        )
+        attach_rgmii_delaylines(rgmii_delaylines)
+
         results = run_all(
             jump,
             server_ip=server_ip,
@@ -53,6 +67,7 @@ def test_iperf_between_hosts(jump, server_name, client_name,
         )
 
     annotate(results)
+    add_rgmii_delaylines_to_results(results, rgmii_delaylines)
     attach_pair(results, server_name, client_name)
     iperf_summary[f"{server_name} -> {client_name}"] = results
 

@@ -6,8 +6,12 @@ import zipfile
 
 import allure
 
-from utils.firmware.extraction import upload_firmware
-from utils.firmware.ssh import q, run_on_jump, run_on_target
+from utils.firmware.extraction import (
+    _run_step,
+    ensure_remote_zip_by_sha,
+    local_sha256,
+)
+from utils.firmware.ssh import q, run_on_target
 from utils.firmware.target import reboot_to_loader, wait_for_host_up
 from utils.firmware.upgrade_tool import (
     ensure_upgrade_tool,
@@ -89,59 +93,128 @@ def check_test_layer(jump, host: str) -> TestLayerStatus:
 
 
 def ensure_test_layer_image_on_jump(jump, firmware_tmp_dir: str) -> str:
+    diagnostics: dict = {
+        "component": "test_layer",
+        "local_zip": str(TEST_LAYER_ZIP),
+        "img_name": TEST_LAYER_IMG,
+        "steps": [],
+    }
     if not TEST_LAYER_ZIP.exists():
         raise FileNotFoundError(f"Test layer archive not found: {TEST_LAYER_ZIP.resolve()}")
 
-    remote_dir = f"{firmware_tmp_dir.rstrip('/')}/{REMOTE_TEST_LAYER_DIR}"
-    remote_zip = f"{remote_dir}/{TEST_LAYER_ZIP.name}"
-    remote_img = f"{remote_dir}/{TEST_LAYER_IMG}"
     with zipfile.ZipFile(TEST_LAYER_ZIP) as zf:
         try:
             local_img_size = zf.getinfo(TEST_LAYER_IMG).file_size
         except KeyError as exc:
             raise FileNotFoundError(f"{TEST_LAYER_IMG} not found in {TEST_LAYER_ZIP}") from exc
 
-    code, _, err = run_on_jump(jump, f"mkdir -p {q(remote_dir)}", timeout=10)
+    local_zip_size = TEST_LAYER_ZIP.stat().st_size
+    local_zip_sha = local_sha256(TEST_LAYER_ZIP)
+    hash_short = local_zip_sha[:12]
+    cache_dir = f"{firmware_tmp_dir.rstrip('/')}/cache"
+    remote_dir = f"{firmware_tmp_dir.rstrip('/')}/extracted/{REMOTE_TEST_LAYER_DIR}/{hash_short}"
+    remote_img = f"{remote_dir}/{TEST_LAYER_IMG}"
+
+    diagnostics["local_zip_info"] = {
+        "path": str(TEST_LAYER_ZIP),
+        "size": local_zip_size,
+        "sha256": local_zip_sha,
+    }
+    diagnostics["local_img"] = {
+        "name": TEST_LAYER_IMG,
+        "size": local_img_size,
+    }
+    diagnostics["work_dir"] = remote_dir
+
+    remote_zip = ensure_remote_zip_by_sha(
+        jump,
+        TEST_LAYER_ZIP,
+        cache_dir,
+        local_zip_sha,
+        diagnostics,
+    )
+
+    code, _, err = _run_step(
+        jump,
+        diagnostics,
+        "mkdir extracted test layer dir",
+        f"mkdir -p {q(remote_dir)}",
+        timeout=10,
+    )
     if code != 0:
+        _attach_test_layer_image_info(diagnostics)
         raise RuntimeError(f"Cannot create remote test layer dir {remote_dir}: {err}")
 
-    code, out, _ = run_on_jump(
+    code, out, _ = _run_step(
         jump,
+        diagnostics,
+        "remote test layer image stat",
         f"stat -c %s {q(remote_img)} 2>/dev/null || true",
         timeout=10,
     )
     remote_img_size = int(out.strip()) if out.strip().isdigit() else None
+    diagnostics["remote_img"] = {
+        "path": remote_img,
+        "size": remote_img_size,
+    }
 
     if remote_img_size == local_img_size:
-        logger.info(f"test layer image already on jump: {remote_img} ({remote_img_size} bytes)")
+        diagnostics["extract_cache"] = "hit"
+        logger.info("test layer image cache hit: %s (%s bytes)", remote_img, remote_img_size)
+        _attach_test_layer_image_info(diagnostics)
         return remote_img
 
+    diagnostics["extract_cache"] = "miss"
     logger.info(
-        f"test layer image missing or stale on jump: {remote_img} "
-        f"(local_img={local_img_size}, remote_img={remote_img_size})"
+        "test layer image cache miss: %s local_img=%s remote_img=%s",
+        remote_img,
+        local_img_size,
+        remote_img_size,
     )
-    upload_firmware(jump, str(TEST_LAYER_ZIP), remote_zip)
-    code, out, err = run_on_jump(
+    _run_step(
         jump,
-        f"unzip -o {q(remote_zip)} {q(TEST_LAYER_IMG)} -d {q(remote_dir)} && rm -f {q(remote_zip)}",
+        diagnostics,
+        "clean extracted test layer dir",
+        f"find {q(remote_dir)} -mindepth 1 -maxdepth 1 -exec rm -rf -- {{}} +",
+        timeout=60,
+    )
+    code, out, err = _run_step(
+        jump,
+        diagnostics,
+        "unzip test layer image",
+        f"unzip -o {q(remote_zip)} {q(TEST_LAYER_IMG)} -d {q(remote_dir)}",
         timeout=180,
     )
     if code != 0:
+        _attach_test_layer_image_info(diagnostics)
         raise RuntimeError(f"Cannot extract {TEST_LAYER_IMG}: {err or out}")
 
-    code, out, err = run_on_jump(
+    code, out, err = _run_step(
         jump,
+        diagnostics,
+        "remote extracted test layer image stat",
         f"stat -c %s {q(remote_img)} 2>/dev/null || true",
         timeout=10,
     )
     extracted_size = int(out.strip()) if out.strip().isdigit() else None
     if extracted_size != local_img_size:
+        _attach_test_layer_image_info(diagnostics)
         raise RuntimeError(
             f"Extracted image size mismatch on jump: {remote_img}; "
             f"expected={local_img_size}, actual={extracted_size}; {err}"
         )
 
+    diagnostics["remote_img"]["size"] = extracted_size
+    _attach_test_layer_image_info(diagnostics)
     return remote_img
+
+
+def _attach_test_layer_image_info(diagnostics: dict) -> None:
+    allure.attach(
+        json.dumps(diagnostics, indent=2, ensure_ascii=False),
+        name="test_layer_image_info",
+        attachment_type=allure.attachment_type.JSON,
+    )
 
 
 def install_test_layer_on_target(
