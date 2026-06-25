@@ -42,14 +42,10 @@ from utils.load.load_report import (
     attach_thresholds,
 )
 from utils.error_handling.host_errors import assert_host_reachable
+from utils.load.cases import load_cpu_load_cases
+from utils.test_steps import assert_no_errors
 
-CPU_LOAD_CASES = [(1, 10), (2, 10), (4, 10), (8,10)]
-
-
-def _assert_no_errors(errors: list[str], context: str = "") -> None:
-    if errors:
-        prefix = f"[{context}] " if context else ""
-        raise AssertionError(prefix + "\n".join(errors))
+CPU_LOAD_CASES = load_cpu_load_cases()
 
 
 def _precheck_with_stress(jump, host: str, target_name: str) -> None:
@@ -95,12 +91,12 @@ def test_cpu_cores_present(jump, load_target_name, load_host, request):
     attach_cpu_info(info)
 
     with allure.step("Проверка согласованности источников"):
-        _assert_no_errors(check_cpu_counts_consistent(info), "cpu_consistent")
+        assert_no_errors(check_cpu_counts_consistent(info), "cpu_consistent")
 
     expected_cpu = _get_expected_cpu(request)
     if expected_cpu is not None:
         with allure.step(f"Проверка: CPU == {expected_cpu}"):
-            _assert_no_errors(check_cpu_count_expected(info, expected_cpu), "cpu_count")
+            assert_no_errors(check_cpu_count_expected(info, expected_cpu), "cpu_count")
     else:
         logger.info(f"[{load_target_name}] expected_cpu не задан, пропускаем проверку счётчика")
 
@@ -129,7 +125,7 @@ def test_cpu_load_low_in_idle(jump, load_target_name, load_host):
     attach_thresholds({"total_threshold_percent": threshold})
 
     with allure.step(f"Проверка: средний total CPU < {threshold}%"):
-        _assert_no_errors(check_idle_load(snapshots, threshold), "idle_load")
+        assert_no_errors(check_idle_load(snapshots, threshold), "idle_load")
 
     logger.info(f"[{load_target_name}] Idle load OK")
 
@@ -141,8 +137,11 @@ def test_cpu_load_low_in_idle(jump, load_target_name, load_host):
 @allure.feature("CPU load")
 @allure.story("CPU: полная нагрузка")
 @allure.title("CPU full load: {load_target_name} | workers={workers} timeout={timeout_sec}s")
-@pytest.mark.parametrize("workers,timeout_sec", CPU_LOAD_CASES,
-                         ids=[f"w{w}_t{t}" for w, t in CPU_LOAD_CASES])
+@pytest.mark.parametrize(
+    "workers,timeout_sec",
+    [case.as_param_tuple() for case in CPU_LOAD_CASES],
+    ids=[case.id for case in CPU_LOAD_CASES],
+)
 def test_cpu_full_load(jump, load_target_name, load_host, workers, timeout_sec):
 
     _precheck_with_stress(jump, load_host, load_target_name)
@@ -195,13 +194,13 @@ def test_cpu_full_load(jump, load_target_name, load_host, workers, timeout_sec):
     with allure.step("Проверка: total CPU достиг ожидаемого уровня"):
         # Передаём workers и nproc → порог рассчитывается динамически
         errors = check_load_total(snapshots, workers=workers, nproc=nproc)
-        _assert_no_errors(errors, "full_load")
+        assert_no_errors(errors, "full_load")
 
     with allure.step("Проверка доступности системы после нагрузки"):
         assert_host_reachable(jump, load_host, timeout=10, target_name=load_target_name)
         alive = check_alive(jump, load_host)
         attach_alive(alive)
-        _assert_no_errors(chk_alive(alive), "alive")
+        assert_no_errors(chk_alive(alive), "alive")
 
     with allure.step("Проверка dmesg"):
         dmesg = get_dmesg_tail(jump, load_host)
@@ -219,9 +218,11 @@ def test_cpu_full_load(jump, load_target_name, load_host, workers, timeout_sec):
 @allure.feature("CPU load")
 @allure.story("CPU: нагрузка по ядрам")
 @allure.title("CPU load by cores: {load_target_name} | workers={workers}")
-@pytest.mark.parametrize("workers,timeout_sec", CPU_LOAD_CASES,
-                         ids=[f"w{w}_t{t}" for w, t in CPU_LOAD_CASES])
-
+@pytest.mark.parametrize(
+    "workers,timeout_sec",
+    [case.as_param_tuple() for case in CPU_LOAD_CASES],
+    ids=[case.id for case in CPU_LOAD_CASES],
+)
 def test_cpu_load_by_cores(jump, load_target_name, load_host, workers, timeout_sec):
     _precheck_with_stress(jump, load_host, load_target_name)
 
@@ -262,7 +263,7 @@ def test_cpu_load_by_cores(jump, load_target_name, load_host, workers, timeout_s
     })
 
     with allure.step(f"Проверка: активных ядер >= {workers}"):
-        _assert_no_errors(check_active_cores(snapshots, workers), "active_cores")
+        assert_no_errors(check_active_cores(snapshots, workers), "active_cores")
 
     with allure.step("Проверка recovery"):
         recovery_errors = check_idle_load(recovery, threshold=40.0)
@@ -273,7 +274,7 @@ def test_cpu_load_by_cores(jump, load_target_name, load_host, workers, timeout_s
         assert_host_reachable(jump, load_host, timeout=10, target_name=load_target_name)
         alive = check_alive(jump, load_host)
         attach_alive(alive)
-        _assert_no_errors(chk_alive(alive), "alive")
+        assert_no_errors(chk_alive(alive), "alive")
 
     logger.info(f"[{load_target_name}] CPU load by cores OK: workers={workers}")
 
@@ -343,13 +344,13 @@ def test_cpu_affinity(jump, load_target_name, load_host):
     })
 
     with allure.step(f"Проверка: cpu{allowed_cpu} нагружен, остальные нет"):
-        _assert_no_errors(check_affinity(snapshots, allowed_cpu), "affinity")
+        assert_no_errors(check_affinity(snapshots, allowed_cpu), "affinity")
 
     with allure.step("Проверка доступности системы после нагрузки"):
         assert_host_reachable(jump, load_host, timeout=10, target_name=load_target_name)
         alive = check_alive(jump, load_host)
         attach_alive(alive)
-        _assert_no_errors(chk_alive(alive), "alive")
+        assert_no_errors(chk_alive(alive), "alive")
 
     with allure.step("Проверка dmesg"):
         dmesg = get_dmesg_tail(jump, load_host)

@@ -1,6 +1,7 @@
 import time
 
 from utils.firmware.models import (
+    HostDownResult,
     HostUpResult,
     UnameResult,
 )
@@ -67,6 +68,53 @@ def wait_for_host_up(
         False, elapsed,
         last_err or f"Таргет не поднялся за {timeout_sec}с",
     )
+
+
+def wait_for_host_down(
+    jump,
+    host: str,
+    timeout_sec: int = 60,
+    poll_interval: float = 2.0,
+) -> HostDownResult:
+    """Wait until target stops answering SSH, proving reboot/update actually started."""
+    logger.info("  Ожидание потери связи с %s (timeout=%sс)", host, timeout_sec)
+    start = time.monotonic()
+    deadline = start + timeout_sec
+    last_state = "host is still reachable"
+
+    while time.monotonic() < deadline:
+        try:
+            code, out, err = run_on_jump(
+                jump,
+                ssh_command(
+                    user="root",
+                    host=host,
+                    remote_command="echo up",
+                    connect_timeout=5,
+                ),
+                timeout=10,
+            )
+            if code != 0 or "up" not in out:
+                elapsed = round(time.monotonic() - start, 1)
+                detail = (err or out or f"exit={code}").strip()
+                logger.info("  %s потерял связь за %.1fс: %s", host, elapsed, detail)
+                return HostDownResult(True, elapsed, detail)
+            last_state = "host is still reachable via SSH"
+        except Exception as exc:
+            elapsed = round(time.monotonic() - start, 1)
+            logger.info("  %s потерял связь за %.1fс: %r", host, elapsed, exc)
+            return HostDownResult(True, elapsed, str(exc))
+
+        time.sleep(poll_interval)
+
+    elapsed = round(time.monotonic() - start, 1)
+    return HostDownResult(
+        False,
+        elapsed,
+        f"Таргет не потерял SSH-связь за {timeout_sec}с ({last_state})",
+    )
+
+
 def get_uname(jump, host: str) -> UnameResult:
     code, out, err = run_on_target(jump, host, "uname -a", timeout=15)
     raw            = (out or err).strip()

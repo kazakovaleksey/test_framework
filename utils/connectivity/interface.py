@@ -1,6 +1,6 @@
 import allure
 
-from models.Interface import Interface
+from utils.connectivity.models import Interface
 from utils.error_handling import assert_interface_up
 from utils.network import CommandResult, show_interface
 

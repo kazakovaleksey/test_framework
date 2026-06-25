@@ -6,6 +6,7 @@ import yaml
 from utils.config_loader import selected_cbu
 
 DEFAULT_FIRMWARE_CONFIG_PATH = "config/firmware.yaml"
+FIRMWARE_UPDATE_MODES = {"USB", "OTA"}
 
 
 def firmware_config_path() -> Path:
@@ -61,3 +62,21 @@ def get_firmware_targets(firmware_cfg: dict) -> list[tuple[str, dict]]:
         for name, cfg in firmware_cfg.items()
         if isinstance(cfg, dict) and name != "jump"
     ]
+
+
+def _normalized_update_mode(mode: str) -> str:
+    normalized = mode.upper()
+    if normalized not in FIRMWARE_UPDATE_MODES:
+        known = ", ".join(sorted(FIRMWARE_UPDATE_MODES))
+        raise ValueError(f"Unknown firmware update mode '{mode}'. Known modes: {known}")
+    return normalized
+
+
+def get_mode_img_zip(target_cfg: dict, mode: str) -> str | None:
+    normalized = _normalized_update_mode(mode)
+    return target_cfg.get(f"img_zip_{normalized}") or target_cfg.get("img_zip")
+
+
+def get_mode_expected_version(target_cfg: dict, mode: str) -> str | None:
+    normalized = _normalized_update_mode(mode)
+    return target_cfg.get(f"expected_version_{normalized}") or target_cfg.get("expected_version")

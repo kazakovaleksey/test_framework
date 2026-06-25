@@ -9,8 +9,8 @@ from utils.connectivity.lte_modem import (
     validate_lte_modems,
 )
 from utils.connectivity.models import ConnectivityTarget
-from utils.error_handling.host_errors import assert_host_reachable
 from utils.logger import logger
+from utils.test_steps import assert_no_errors, precheck_target_reachable
 
 
 @allure.feature("Connectivity")
@@ -22,9 +22,10 @@ def test_lte_modem_mmcli(
     usb_modem_target_name: str,
 ):
     target = usb_modem_target
-    expected_count = target.expected_lte_modems
+    expected_count = target.check("lte").get("modems")
     if expected_count is None:
         pytest.skip(f"[{target.name}] expected LTE modem count is not configured")
+    expected_count = int(expected_count)
 
     logger.info(
         "[%s] host=%s expected_lte_modems=%s",
@@ -33,8 +34,7 @@ def test_lte_modem_mmcli(
         expected_count,
     )
 
-    with allure.step("Precheck: target host reachable"):
-        assert_host_reachable(jump, target.host, timeout=10, target_ssh=jump, target_name=target.name)
+    precheck_target_reachable(jump, target.host, target.name, target_ssh=jump)
 
     with allure.step("mmcli -L: list modems"):
         list_result, modem_indices = list_modems(jump, target.host)
@@ -71,7 +71,7 @@ def test_lte_modem_mmcli(
             indices=modem_indices,
             modem_infos=modem_infos,
         )
-        assert not errors, "\n".join(errors)
+        assert_no_errors(errors)
 
     summary = build_lte_summary(modem_infos)
     allure.attach(

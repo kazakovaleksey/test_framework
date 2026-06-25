@@ -20,6 +20,7 @@ def usb_modem_host(usb_modem_target: ConnectivityTarget) -> str:
 
 @pytest.fixture
 def usb_modem_expected(usb_modem_target: ConnectivityTarget) -> int:
-    if usb_modem_target.expected_lte_modems is None:
+    expected = usb_modem_target.check("lte").get("modems")
+    if expected is None:
         raise ValueError(f"{usb_modem_target.name}: expected LTE modem count is not set")
-    return usb_modem_target.expected_lte_modems
+    return int(expected)

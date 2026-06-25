@@ -13,6 +13,7 @@ from utils.firmware.extraction import (
 
 from utils.firmware.target import (
     get_uname,
+    wait_for_host_down,
     wait_for_host_up,
     reboot_to_loader,
 )

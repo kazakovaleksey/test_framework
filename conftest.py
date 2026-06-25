@@ -1,5 +1,9 @@
 # Conftest.py (изменения в pytest_generate_tests)
 
+from datetime import datetime
+import time
+
+import allure
 import pytest
 
 from utils.config_loader import load_config
@@ -30,6 +34,43 @@ pytest_plugins = [
     "fixtures.hsm",
     "fixtures.firmware",
 ]
+
+
+def _now_iso() -> str:
+    return datetime.now().astimezone().isoformat(timespec="milliseconds")
+
+
+@pytest.fixture(autouse=True)
+def test_timing(request):
+    started_at = _now_iso()
+    started = time.monotonic()
+    allure.dynamic.parameter("test_started_at", started_at)
+    logger.info("[%s] test started at %s", request.node.nodeid, started_at)
+
+    yield
+
+    finished_at = _now_iso()
+    elapsed_sec = time.monotonic() - started
+    allure.dynamic.parameter("test_finished_at", finished_at)
+    allure.dynamic.parameter("test_elapsed_sec", f"{elapsed_sec:.3f}")
+    logger.info(
+        "[%s] test finished at %s elapsed=%.3fs",
+        request.node.nodeid,
+        finished_at,
+        elapsed_sec,
+    )
+    allure.attach(
+        "\n".join(
+            [
+                f"test: {request.node.nodeid}",
+                f"started_at: {started_at}",
+                f"finished_at: {finished_at}",
+                f"elapsed_sec: {elapsed_sec:.3f}",
+            ]
+        ),
+        name="test timing",
+        attachment_type=allure.attachment_type.TEXT,
+    )
 
 
 def pytest_configure(config):
@@ -64,173 +105,223 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.long)
 
 
+def _jump_interface_names(config: dict) -> list[str]:
+    interfaces = config.get("ssh", {}).get("jump", {}).get("interfaces", [])
+    return [
+        item["name"] for item in interfaces
+        if isinstance(item, dict) and item.get("name")
+    ]
+
+
+def _parametrize_interfaces(metafunc, config: dict, selected_targets: set[str]) -> bool:
+    if "interface" not in metafunc.fixturenames:
+        return False
+
+    interfaces = filter_items_by_target(
+        load_interfaces(config),
+        selected_targets,
+        lambda iface: iface.target,
+    )
+    metafunc.parametrize(
+        "interface",
+        interfaces,
+        ids=lambda iface: f"{iface.target}::{iface.name}",
+        indirect=True,
+    )
+    return True
+
+
+def _parametrize_load_target(metafunc, config: dict, selected_targets: set[str]) -> bool:
+    if "load_target" not in metafunc.fixturenames:
+        return False
+
+    targets = filter_items_by_target(
+        [
+            (name, cfg["host"])
+            for name, cfg in get_all_targets(config).items()
+            if _is_load_host(name, cfg) and cfg.get("host")
+        ],
+        selected_targets,
+        lambda item: item[0],
+    )
+    metafunc.parametrize(
+        "load_target",
+        targets,
+        ids=[item[0] for item in targets],
+        indirect=True,
+    )
+    return True
+
+
+def _parametrize_nvme_target(metafunc, config: dict, selected_targets: set[str]) -> bool:
+    if "nvme_target" not in metafunc.fixturenames:
+        return False
+
+    targets = filter_items_by_target(
+        [
+            (name, cfg["host"], cfg["nvme_mount"])
+            for name, cfg in get_all_targets(config).items()
+            if _is_nvme_host(name, cfg) and cfg.get("host")
+        ],
+        selected_targets,
+        lambda item: item[0],
+    )
+    metafunc.parametrize(
+        "nvme_target",
+        targets,
+        ids=[item[0] for item in targets],
+        indirect=True,
+    )
+    return True
+
+
+def _parametrize_firmware_target(metafunc, selected_targets: set[str]) -> bool:
+    if "firmware_target" not in metafunc.fixturenames:
+        return False
+
+    try:
+        targets = get_firmware_targets(load_firmware_config())
+    except FileNotFoundError:
+        targets = []
+    targets = filter_items_by_target(targets, selected_targets, lambda item: item[0])
+    metafunc.parametrize(
+        "firmware_target",
+        targets,
+        ids=[name for name, _ in targets],
+        indirect=True,
+    )
+    return True
+
+
+def _parametrize_iperf_pairs(metafunc, config: dict, selected_targets: set[str]) -> bool:
+    if not {"server_name", "client_name"}.issubset(metafunc.fixturenames):
+        return False
+
+    pairs = collect_iperf_pairs(config)
+    if selected_targets:
+        pairs = [
+            (server, client)
+            for server, client in pairs
+            if server in selected_targets and client in selected_targets
+        ]
+    metafunc.parametrize(
+        "server_name,client_name",
+        pairs,
+        ids=[f"{server}->{client}" for server, client in pairs],
+    )
+    return True
+
+
+def _parametrize_multi_ping(metafunc, config: dict, selected_targets: set[str]) -> bool:
+    required = {"jump_iface_name", "target_name", "host"}
+    if "multi_ping" not in metafunc.definition.keywords or not required.issubset(metafunc.fixturenames):
+        return False
+
+    target_params = filter_items_by_target(
+        collect_ping_params(config),
+        selected_targets,
+        lambda item: item[0],
+    )
+    params = [
+        pytest.param(jump_iface_name, target_name, host, id=f"{jump_iface_name}-{target_name}")
+        for jump_iface_name in _jump_interface_names(config)
+        for target_name, host in target_params
+    ]
+    metafunc.parametrize("jump_iface_name,target_name,host", params)
+    return True
+
+
+def _parametrize_multi_jump(metafunc, config: dict, selected_targets: set[str]) -> bool:
+    required = {"jump_iface_name", "target_name"}
+    if "multi_jump" not in metafunc.definition.keywords or not required.issubset(metafunc.fixturenames):
+        return False
+
+    jump_iface_names = _jump_interface_names(config)
+    target_names = filter_items_by_target(
+        list(get_all_targets(config).keys()),
+        selected_targets,
+        lambda name: name,
+    )
+    metafunc.parametrize("jump_iface_name", jump_iface_names, ids=jump_iface_names)
+    metafunc.parametrize("target_name", target_names, ids=target_names)
+    return True
+
+
+def _parametrize_ping_target(metafunc, config: dict, selected_targets: set[str]) -> bool:
+    if not {"target_name", "host"}.issubset(metafunc.fixturenames):
+        return False
+
+    targets = filter_items_by_target(
+        collect_ping_params(config),
+        selected_targets,
+        lambda item: item[0],
+    )
+    metafunc.parametrize("target_name,host", targets)
+    return True
+
+
+def _parametrize_connectivity_target(
+    metafunc,
+    config: dict,
+    selected_targets: set[str],
+    *,
+    fixture_name: str,
+    collector,
+) -> bool:
+    if fixture_name not in metafunc.fixturenames:
+        return False
+
+    targets = filter_items_by_target(
+        collector(config),
+        selected_targets,
+        lambda item: item.name,
+    )
+    metafunc.parametrize(
+        fixture_name,
+        targets,
+        ids=[target.name for target in targets],
+        indirect=True,
+    )
+    return True
+
+
 def pytest_generate_tests(metafunc):
     config = load_config()
     selected_targets = get_selected_targets(metafunc.config)
     logger.info(f"pytest_generate_tests called for {metafunc.function.__name__}")
 
-    if "interface" in metafunc.fixturenames:
-        interfaces = filter_items_by_target(
-            load_interfaces(config),
+    handlers = (
+        lambda: _parametrize_interfaces(metafunc, config, selected_targets),
+        lambda: _parametrize_load_target(metafunc, config, selected_targets),
+        lambda: _parametrize_nvme_target(metafunc, config, selected_targets),
+        lambda: _parametrize_firmware_target(metafunc, selected_targets),
+        lambda: _parametrize_iperf_pairs(metafunc, config, selected_targets),
+        lambda: _parametrize_multi_ping(metafunc, config, selected_targets),
+        lambda: _parametrize_multi_jump(metafunc, config, selected_targets),
+        lambda: _parametrize_ping_target(metafunc, config, selected_targets),
+        lambda: _parametrize_connectivity_target(
+            metafunc,
+            config,
             selected_targets,
-            lambda iface: iface.target,
-        )
-        metafunc.parametrize(
-            "interface",
-            interfaces,
-            ids=lambda iface: f"{iface.target}::{iface.name}",
-            indirect=True,
-        )
-        return
-
-    if "load_target" in metafunc.fixturenames:
-        targets = filter_items_by_target([
-            (name, cfg["host"])
-            for name, cfg in get_all_targets(config).items()
-            if _is_load_host(name, cfg) and cfg.get("host")
-        ], selected_targets, lambda item: item[0])
-        metafunc.parametrize(
-            "load_target",
-            targets,
-            ids=[item[0] for item in targets],
-            indirect=True,
-        )
-        return
-
-    if "nvme_target" in metafunc.fixturenames:
-        targets = filter_items_by_target([
-            (name, cfg["host"], cfg["nvme_mount"])
-            for name, cfg in get_all_targets(config).items()
-            if _is_nvme_host(name, cfg) and cfg.get("host")
-        ], selected_targets, lambda item: item[0])
-        metafunc.parametrize(
-            "nvme_target",
-            targets,
-            ids=[item[0] for item in targets],
-            indirect=True,
-        )
-        return
-
-    if "firmware_target" in metafunc.fixturenames:
-        try:
-            targets = get_firmware_targets(load_firmware_config())
-        except FileNotFoundError:
-            targets = []
-        targets = filter_items_by_target(targets, selected_targets, lambda item: item[0])
-        metafunc.parametrize(
-            "firmware_target",
-            targets,
-            ids=[name for name, _ in targets],
-            indirect=True,
-        )
-        return
-
-    if {"server_name", "client_name"}.issubset(metafunc.fixturenames):
-        pairs = collect_iperf_pairs(config)
-        if selected_targets:
-            pairs = [
-                (server, client)
-                for server, client in pairs
-                if server in selected_targets and client in selected_targets
-            ]
-        metafunc.parametrize(
-            "server_name,client_name",
-            pairs,
-            ids=[f"{s}->{c}" for s, c in pairs],
-        )
-        return
-
-    if "multi_ping" in metafunc.definition.keywords and {"jump_iface_name", "target_name", "host"}.issubset(metafunc.fixturenames):
-        ssh = config.get("ssh", {})
-        jump_cfg = ssh.get("jump", {})
-        interfaces = jump_cfg.get("interfaces", [])
-
-        jump_iface_names = [
-            i["name"] for i in interfaces
-            if isinstance(i, dict) and i.get("name")
-        ]
-        target_params = filter_items_by_target(
-            collect_ping_params(config),
+            fixture_name="usb_modem_target",
+            collector=collect_usb_modem_targets,
+        ),
+        lambda: _parametrize_connectivity_target(
+            metafunc,
+            config,
             selected_targets,
-            lambda item: item[0],
-        )
-
-        jump_target_params = []
-        for jump_iface_name in jump_iface_names:
-            for target_name, host in target_params:
-                jump_target_params.append(
-                    pytest.param(jump_iface_name, target_name, host, id=f"{jump_iface_name}-{target_name}")
-                )
-
-        metafunc.parametrize("jump_iface_name,target_name,host", jump_target_params)
-        return
-
-    if "multi_jump" in metafunc.definition.keywords and {"jump_iface_name", "target_name"}.issubset(metafunc.fixturenames):
-        ssh = config.get("ssh", {})
-        jump_cfg = ssh.get("jump", {})
-        interfaces = jump_cfg.get("interfaces", [])
-
-        jump_iface_names = [
-            i["name"] for i in interfaces
-            if isinstance(i, dict) and i.get("name")
-        ]
-        target_names = filter_items_by_target(
-            list(get_all_targets(config).keys()),
+            fixture_name="wifi_adapter_target",
+            collector=collect_wifi_adapter_targets,
+        ),
+        lambda: _parametrize_connectivity_target(
+            metafunc,
+            config,
             selected_targets,
-            lambda name: name,
-        )
+            fixture_name="hsm_target",
+            collector=collect_hsm_targets,
+        ),
+    )
 
-        metafunc.parametrize("jump_iface_name", jump_iface_names, ids=jump_iface_names)
-        metafunc.parametrize("target_name", target_names, ids=target_names)
-        return
-
-    if {"target_name", "host"}.issubset(metafunc.fixturenames):
-        targets = filter_items_by_target(
-            collect_ping_params(config),
-            selected_targets,
-            lambda item: item[0],
-        )
-        metafunc.parametrize("target_name,host", targets)
-        return
-
-    if {"usb_modem_target"}.issubset(metafunc.fixturenames):
-        targets = filter_items_by_target(
-            collect_usb_modem_targets(config),
-            selected_targets,
-            lambda item: item.name,
-        )
-        metafunc.parametrize(
-            "usb_modem_target",
-            targets,
-            ids=[t.name for t in targets],
-            indirect=True,
-        )
-        return
-
-    if {"wifi_adapter_target"}.issubset(metafunc.fixturenames):
-        targets = filter_items_by_target(
-            collect_wifi_adapter_targets(config),
-            selected_targets,
-            lambda item: item.name,
-        )
-        metafunc.parametrize(
-            "wifi_adapter_target",
-            targets,
-            ids=[t.name for t in targets],
-            indirect=True,
-        )
-        return
-
-    if {"hsm_target"}.issubset(metafunc.fixturenames):
-        targets = filter_items_by_target(
-            collect_hsm_targets(config),
-            selected_targets,
-            lambda item: item.name,
-        )
-        metafunc.parametrize(
-            "hsm_target",
-            targets,
-            ids=[t.name for t in targets],
-            indirect=True,
-        )
-        return
+    for handler in handlers:
+        if handler():
+            return

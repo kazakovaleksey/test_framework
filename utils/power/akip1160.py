@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import json
 import time
-from dataclasses import dataclass
 
 from utils.logger import logger
+from utils.power.models import AkipConfig
 from utils.ssh_command import q
 
 
@@ -14,18 +14,6 @@ class SerialDependencyError(RuntimeError):
 
 class AkipError(RuntimeError):
     pass
-
-
-@dataclass(frozen=True)
-class AkipConfig:
-    port: str = "/dev/ttyUSB0"
-    baudrate: int = 115200
-    timeout_sec: float = 1.0
-    write_timeout_sec: float = 1.0
-    terminator: str = "\n"
-    startup_delay_sec: float = 0.2
-    channel: int | None = None
-    numeric_output: bool = False
 
 
 class Akip1160:

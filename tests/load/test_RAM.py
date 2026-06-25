@@ -28,21 +28,11 @@ from utils.load.load_report import (
     attach_thresholds,
 )
 from utils.error_handling.host_errors import assert_host_reachable
+from utils.load.cases import load_memtester_basic_cases, load_memtester_percent_cases
+from utils.test_steps import assert_no_errors
 
-MEMTESTER_BASIC_MB = 64
-
-MEMTESTER_PERCENT_CASES = [
-    (5, 1),
-    # (25, 1), для сокращения времени временно закомментированы датасеты
-    # (50, 1),
-    # (80, 1),
-]
-
-
-def _assert_no_errors(errors: list[str], context: str = "") -> None:
-    if errors:
-        prefix = f"[{context}] " if context else ""
-        raise AssertionError(prefix + "\n".join(errors))
+MEMTESTER_BASIC_CASES = load_memtester_basic_cases()
+MEMTESTER_PERCENT_CASES = load_memtester_percent_cases()
 
 
 def _precheck(jump, host: str, target_name: str) -> None:
@@ -102,8 +92,11 @@ def _attach_memtester_readable(mem_result: dict) -> None:
 @allure.feature("RAM load")
 @allure.story("RAM: memtester basic")
 @allure.title("RAM memtester basic: {load_target_name} | {size_mb}MB x1")
-@pytest.mark.parametrize("size_mb", [MEMTESTER_BASIC_MB],
-                         ids=[f"{MEMTESTER_BASIC_MB}MB"])
+@pytest.mark.parametrize(
+    "size_mb",
+    [case.size_mb for case in MEMTESTER_BASIC_CASES],
+    ids=[case.id for case in MEMTESTER_BASIC_CASES],
+)
 def test_ram_memtester_basic(jump, load_target_name, load_host, size_mb):
     _precheck(jump, load_host, load_target_name)
 
@@ -119,13 +112,13 @@ def test_ram_memtester_basic(jump, load_target_name, load_host, size_mb):
     })
 
     with allure.step("Проверка результатов memtester"):
-        _assert_no_errors(check_memtester(mem_result), "memtester")
+        assert_no_errors(check_memtester(mem_result), "memtester")
 
     with allure.step("Проверка доступности системы после теста"):
         assert_host_reachable(jump, load_host, timeout=10, target_name=load_target_name)
         alive = check_alive(jump, load_host)
         attach_alive(alive)
-        _assert_no_errors(chk_alive(alive), "alive")
+        assert_no_errors(chk_alive(alive), "alive")
 
     with allure.step("Проверка dmesg"):
         dmesg = get_dmesg_tail(jump, load_host)
@@ -143,8 +136,11 @@ def test_ram_memtester_basic(jump, load_target_name, load_host, size_mb):
 @allure.feature("RAM load")
 @allure.story("RAM: memtester by percent")
 @allure.title("RAM memtester: {load_target_name} | {percent}% MemAvailable x{passes}")
-@pytest.mark.parametrize("percent,passes", MEMTESTER_PERCENT_CASES,
-                         ids=[f"{p}pct_x{n}" for p, n in MEMTESTER_PERCENT_CASES])
+@pytest.mark.parametrize(
+    "percent,passes",
+    [case.as_param_tuple() for case in MEMTESTER_PERCENT_CASES],
+    ids=[case.id for case in MEMTESTER_PERCENT_CASES],
+)
 def test_ram_memtester_by_percent(jump, load_target_name, load_host, percent, passes):
     _precheck(jump, load_host, load_target_name)
 
@@ -180,13 +176,13 @@ def test_ram_memtester_by_percent(jump, load_target_name, load_host, percent, pa
     })
 
     with allure.step("Проверка результатов memtester"):
-        _assert_no_errors(check_memtester(mem_result), "memtester")
+        assert_no_errors(check_memtester(mem_result), "memtester")
 
     with allure.step("Проверка доступности системы после теста"):
         assert_host_reachable(jump, load_host, timeout=10, target_name=load_target_name)
         alive = check_alive(jump, load_host)
         attach_alive(alive)
-        _assert_no_errors(chk_alive(alive), "alive")
+        assert_no_errors(chk_alive(alive), "alive")
 
     with allure.step("Проверка dmesg"):
         dmesg = get_dmesg_tail(jump, load_host)

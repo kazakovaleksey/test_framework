@@ -38,7 +38,7 @@ Main configs live in `config/`.
 | `config/firmware.yaml` | Firmware profiles selected by `active_cbu` |
 | `config/interfaces.yaml` | Interface profiles selected by `active_profile` |
 | `config/usb_serial.yaml` | USB serial aliases resolved through `udevadm` |
-| `config/power_reboot.yaml` | AKIP power-cycle settings |
+| `config/test_settings.yaml` | AKIP power-cycle settings and reusable test cases |
 
 ### Select CBU
 

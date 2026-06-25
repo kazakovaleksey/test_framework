@@ -4,6 +4,7 @@ from dataclasses import asdict
 import allure
 
 from utils.firmware.models import (
+    HostDownResult,
     ToolCheckResult,
     UpgradeResult,
     HostUpResult,
@@ -74,6 +75,15 @@ def attach_host_up(
     _attach_json(
         asdict(result),
         "host up",
+    )
+
+
+def attach_host_down(
+    result: HostDownResult,
+) -> None:
+    _attach_json(
+        asdict(result),
+        "host down",
     )
 
 

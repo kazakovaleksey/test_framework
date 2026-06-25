@@ -1,15 +1,5 @@
-from dataclasses import dataclass
-
-from utils.connectivity.command import CommandResult
-from utils.ssh_command import q
-
-
-@dataclass(frozen=True)
-class PingTarget:
-    jump_iface_name: str
-    jump_ifname: str
-    target_name: str
-    host: str
+from utils.connectivity.models import CommandResult, PingTarget
+from utils.network import build_ping_command
 
 
 def resolve_ping_target(config: dict, jump_iface_name: str, target_name: str, host: str) -> PingTarget:
@@ -38,8 +28,19 @@ def resolve_ping_target(config: dict, jump_iface_name: str, target_name: str, ho
     )
 
 
-def run_ping_from_jump(jump, target: PingTarget, count: int = 10, timeout: int = 60) -> CommandResult:
-    command = f"ping -I {q(target.jump_ifname)} -c {int(count)} {q(target.host)}"
+def run_ping_from_jump(
+    jump,
+    target: PingTarget,
+    count: int = 10,
+    timeout: int = 60,
+    wait_sec: int = 3,
+) -> CommandResult:
+    command = build_ping_command(
+        target.host,
+        count=count,
+        wait_sec=wait_sec,
+        interface=target.jump_ifname,
+    )
     code, out, err = jump.run(command, timeout=timeout)
     return CommandResult(
         host=jump.endpoint,

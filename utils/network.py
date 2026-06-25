@@ -1,25 +1,9 @@
-from dataclasses import dataclass
-
 import allure
 from paramiko.ssh_exception import SSHException
 
 from utils.logger import logger
-
-
-@dataclass
-class CommandResult:
-    returncode: int
-    stdout: str
-    stderr: str
-
-    @property
-    def output(self) -> str:
-        parts = []
-        if self.stdout.strip():
-            parts.append(self.stdout.strip())
-        if self.stderr.strip():
-            parts.append(self.stderr.strip())
-        return "\n".join(parts) or "(пустой вывод)"
+from utils.models import NetworkCommandResult as CommandResult
+from utils.ssh_command import q
 
 
 def show_interface(ssh, ifname: str, timeout: int = 60) -> CommandResult:
@@ -36,12 +20,12 @@ def list_all_interfaces(ssh, timeout: int = 60) -> CommandResult:
 
 
 def dump_all_interfaces(ssh, *, target_endpoint: str) -> CommandResult | None:
-    """При ошибке — все интерфейсы таргета в лог и Allure."""
+    """Attach all target interfaces to logs and Allure on failures."""
     try:
         result = list_all_interfaces(ssh)
     except (SSHException, OSError) as exc:
         block = (
-            f"=== Не удалось получить список интерфейсов на {target_endpoint} ===\n"
+            f"=== Cannot collect interfaces on {target_endpoint} ===\n"
             f"{exc!r}"
         )
         logger.error(block)
@@ -49,7 +33,7 @@ def dump_all_interfaces(ssh, *, target_endpoint: str) -> CommandResult | None:
         return None
 
     block = (
-        f"=== Все интерфейсы на {target_endpoint} "
+        f"=== All interfaces on {target_endpoint} "
         f"(exit={result.returncode}) ===\n"
         f"{result.output}"
     )
@@ -62,6 +46,34 @@ def dump_all_interfaces(ssh, *, target_endpoint: str) -> CommandResult | None:
     return result
 
 
-def ping(ssh, host: str, count: int = 3, timeout: int = 60) -> CommandResult:
-    code, out, err = ssh.run(f"ping -c {count} {host}", timeout=timeout)
+def build_ping_command(
+    host: str,
+    *,
+    count: int,
+    wait_sec: int | None = None,
+    interface: str | None = None,
+) -> str:
+    parts = ["ping"]
+    if interface:
+        parts.extend(["-I", q(interface)])
+    parts.extend(["-c", str(int(count))])
+    if wait_sec is not None:
+        parts.extend(["-W", str(int(wait_sec))])
+    parts.append(q(host))
+    return " ".join(parts)
+
+
+def ping(
+    ssh,
+    host: str,
+    count: int = 3,
+    timeout: int = 60,
+    *,
+    interface: str | None = None,
+    wait_sec: int | None = None,
+) -> CommandResult:
+    code, out, err = ssh.run(
+        build_ping_command(host, count=count, wait_sec=wait_sec, interface=interface),
+        timeout=timeout,
+    )
     return CommandResult(returncode=code, stdout=out, stderr=err)

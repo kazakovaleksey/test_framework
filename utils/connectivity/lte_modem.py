@@ -1,17 +1,5 @@
-from dataclasses import dataclass
-
-from utils.connectivity.command import CommandResult, run_target_command
-
-
-@dataclass(frozen=True)
-class LteModemInfo:
-    index: str
-    fields: dict[str, str]
-    raw: CommandResult
-
-    @property
-    def equipment_id(self) -> str | None:
-        return equipment_id(self.fields)
+from utils.connectivity.command import run_target_command
+from utils.connectivity.models import CommandResult, LteModemInfo
 
 
 def list_modems(jump, host: str) -> tuple[CommandResult, list[str]]:
@@ -44,19 +32,6 @@ def parse_mmcli_modem(raw: str) -> dict[str, str]:
             key, _, value = line.partition(":")
             fields[key.strip().lower()] = value.strip()
     return fields
-
-
-def equipment_id(fields: dict[str, str]) -> str | None:
-    normalized = {
-        key.replace("|", "").strip().lower(): value
-        for key, value in fields.items()
-    }
-
-    for key in ("equipment identifier", "imei", "equipment id", "meid"):
-        value = normalized.get(key)
-        if value and value not in ("--", "unknown", ""):
-            return value
-    return None
 
 
 def validate_lte_modems(

@@ -27,6 +27,36 @@ def _checks(cfg: dict, section: str) -> dict:
     return section_cfg if isinstance(section_cfg, dict) else {}
 
 
+def _all_checks(cfg: dict) -> dict:
+    checks = cfg.get("checks", {})
+    result = dict(checks) if isinstance(checks, dict) else {}
+
+    def section(name: str) -> dict:
+        value = result.get(name)
+        if not isinstance(value, dict):
+            value = {}
+            result[name] = value
+        return value
+
+    legacy_lte_modems = cfg.get("expected_LTE_modem")
+    if legacy_lte_modems is not None:
+        section("lte").setdefault("modems", legacy_lte_modems)
+
+    legacy_wifi_adapters = cfg.get("expected_wifi_adapter")
+    if legacy_wifi_adapters is not None:
+        section("wifi").setdefault("adapters", legacy_wifi_adapters)
+
+    legacy_wifi_txpower = cfg.get("expected_wifi_txpower_dbm")
+    if legacy_wifi_txpower is not None:
+        section("wifi").setdefault("txpower_dbm", legacy_wifi_txpower)
+
+    legacy_hsm_available = cfg.get("expected_HSM_available")
+    if legacy_hsm_available is not None:
+        section("hsm").setdefault("available", legacy_hsm_available)
+
+    return result
+
+
 def _expected(cfg: dict, section: str, key: str, legacy_key: str):
     return _checks(cfg, section).get(key, cfg.get(legacy_key))
 
@@ -65,24 +95,7 @@ def _collect_targets_with_expected(
                 name=name,
                 host=host,
                 config=cfg,
-                expected_lte_modems=(
-                    int(expected) if section == "lte" else None
-                ),
-                expected_wifi_adapters=(
-                    int(expected) if section == "wifi" else None
-                ),
-                expected_wifi_txpower_dbm=_expected(
-                    cfg,
-                    "wifi",
-                    "txpower_dbm",
-                    "expected_wifi_txpower_dbm",
-                ),
-                expected_hsm_available=bool(_expected(
-                    cfg,
-                    "hsm",
-                    "available",
-                    "expected_HSM_available",
-                )),
+                checks=_all_checks(cfg),
             )
         )
 
@@ -114,4 +127,4 @@ def collect_hsm_targets(config: dict) -> list[ConnectivityTarget]:
         key="available",
         legacy_key="expected_HSM_available",
     )
-    return [target for target in targets if target.expected_hsm_available]
+    return [target for target in targets if target.check("hsm").get("available")]

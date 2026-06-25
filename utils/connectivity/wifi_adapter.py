@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
 from typing import Any
 
-from utils.connectivity.command import CommandResult, run_target_command
+from utils.connectivity.command import run_target_command
+from utils.connectivity.models import CommandResult, WifiInterface, WifiStatus
 
 
 PHY_RE = re.compile(r"^phy#(?P<index>\d+)\s*$")
@@ -12,39 +12,6 @@ INTERFACE_RE = re.compile(r"^\s*Interface\s+(?P<name>\S+)\s*$")
 TYPE_RE = re.compile(r"^\s*type\s+(?P<type>\S+)\s*$")
 TXPOWER_RE = re.compile(r"^\s*txpower\s+(?P<txpower>-?\d+(?:\.\d+)?)\s+dBm\s*$")
 TXPOWER_TOLERANCE_DBM = 0.01
-
-
-@dataclass(frozen=True)
-class WifiInterface:
-    name: str
-    type: str | None = None
-    txpower_dbm: float | None = None
-
-
-@dataclass(frozen=True)
-class WifiStatus:
-    phys: list[str]
-    interfaces: list[WifiInterface]
-    iw_result: CommandResult
-    lspci_result: CommandResult | None = None
-
-    @property
-    def managed(self) -> list[str]:
-        return [item.name for item in self.interfaces if item.type == "managed"]
-
-    @property
-    def monitor(self) -> list[str]:
-        return [item.name for item in self.interfaces if item.type == "monitor"]
-
-    @property
-    def txpower(self) -> dict[str, float | None]:
-        return {item.name: item.txpower_dbm for item in self.interfaces}
-
-    @property
-    def network_controllers(self) -> list[str]:
-        if self.lspci_result is None:
-            return []
-        return network_controller_lines(self.lspci_result.raw)
 
 
 def get_wifi_status(jump, host: str) -> WifiStatus:
@@ -93,14 +60,6 @@ def parse_iw_dev(output: str) -> tuple[list[str], list[WifiInterface]]:
             interfaces[-1] = WifiInterface(**current)
 
     return phys, interfaces
-
-
-def network_controller_lines(lspci_output: str) -> list[str]:
-    return [
-        line
-        for line in lspci_output.splitlines()
-        if "network controller" in line.lower() or "wireless" in line.lower()
-    ]
 
 
 def validate_wifi_adapters(

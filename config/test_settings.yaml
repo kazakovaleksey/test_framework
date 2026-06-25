@@ -1,0 +1,67 @@
+power:
+  cycles: 1
+  between_cycles_sec: 4
+  power_off_sec: 2
+  boot_wait_sec: 8
+
+  akip:
+    serial_device: akip
+    # port can be used as a legacy direct path fallback, but serial_device is preferred.
+    baudrate: 115200
+    timeout_sec: 1.0
+    write_timeout_sec: 1.0
+    startup_delay_sec: 0.2
+    terminator: "\n"
+    voltage: 24
+    channel:
+    numeric_output: false
+
+  ping:
+    count: 4
+    timeout_sec: 3
+    retry_count: 3
+    retry_interval_sec: 5
+
+test_cases:
+  power:
+    voltage:
+      - voltage: 12
+        label: 12V
+      - voltage: 28
+        label: 28V
+
+  throughput:
+    nvme_write:
+      - block: 1500B
+        count: 60000
+        expected_speed: 10 MB/s
+        repeat: 100
+        data_pattern: random
+      - block: 150M
+        count: 60
+        expected_speed: 10 MB/s
+        repeat: 3
+        data_pattern: random
+      - block: 1M
+        count: 600
+        expected_speed: 10 MB/s
+        repeat: 3
+        data_pattern: zero
+
+  load:
+    cpu:
+      - workers: 1
+        timeout_sec: 10
+      - workers: 2
+        timeout_sec: 10
+      - workers: 4
+        timeout_sec: 10
+      - workers: 8
+        timeout_sec: 10
+
+    memtester:
+      basic_sizes_mb:
+        - 64
+      percent_cases:
+        - percent: 5
+          passes: 1

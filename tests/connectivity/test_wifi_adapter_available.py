@@ -7,8 +7,8 @@ from utils.connectivity.wifi_adapter import (
     get_wifi_status,
     validate_wifi_adapters,
 )
-from utils.error_handling.host_errors import assert_host_reachable
 from utils.logger import logger
+from utils.test_steps import assert_no_errors, precheck_target_reachable
 
 
 @allure.feature("Connectivity")
@@ -20,20 +20,22 @@ def test_wifi_adapters_available(
     wifi_adapter_target_name: str,
 ):
     target = wifi_adapter_target
-    expected_count = target.expected_wifi_adapters
+    wifi_check = target.check("wifi")
+    expected_count = wifi_check.get("adapters")
     if expected_count is None:
         raise AssertionError(f"[{target.name}] expected Wi-Fi adapter count is not configured")
+    expected_count = int(expected_count)
+    expected_txpower = wifi_check.get("txpower_dbm")
 
     logger.info(
         "[%s] host=%s expected_wifi_adapters=%s expected_txpower=%s",
         target.name,
         target.host,
         expected_count,
-        target.expected_wifi_txpower_dbm,
+        expected_txpower,
     )
 
-    with allure.step("Precheck: target host reachable"):
-        assert_host_reachable(jump, target.host, timeout=10, target_ssh=jump, target_name=target.name)
+    precheck_target_reachable(jump, target.host, target.name, target_ssh=jump)
 
     with allure.step("Collect Wi-Fi diagnostics"):
         status = get_wifi_status(jump, target.host)
@@ -58,14 +60,14 @@ def test_wifi_adapters_available(
             target_name=target.name,
             status=status,
             expected_count=expected_count,
-            expected_txpower=target.expected_wifi_txpower_dbm,
+            expected_txpower=expected_txpower,
         )
-        assert not errors, "\n".join(errors)
+        assert_no_errors(errors)
 
     summary = build_wifi_summary(
         status,
         expected_count=expected_count,
-        expected_txpower=target.expected_wifi_txpower_dbm,
+        expected_txpower=expected_txpower,
     )
     allure.attach(
         summary,

@@ -8,6 +8,7 @@ from utils.connectivity.ping import (
     validate_ping_success,
 )
 from utils.logger import logger
+from utils.test_steps import assert_no_errors
 
 
 @allure.feature("Ping targets")
@@ -34,4 +35,4 @@ def test_ping_target(jump, config, jump_iface_name, target_name, host):
         attach_command_result(result, "ping output")
 
     errors = validate_ping_success(ping_target, result)
-    assert not errors, "\n".join(errors)
+    assert_no_errors(errors)

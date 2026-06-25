@@ -1,4 +1,3 @@
-from dataclasses import dataclass
 import dataclasses
 import json
 from pathlib import Path
@@ -11,6 +10,7 @@ from utils.firmware.extraction import (
     ensure_remote_zip_by_sha,
     local_sha256,
 )
+from utils.firmware.models import TestLayerStatus
 from utils.firmware.ssh import q, run_on_target
 from utils.firmware.target import reboot_to_loader, wait_for_host_up
 from utils.firmware.upgrade_tool import (
@@ -26,17 +26,6 @@ TEST_LAYER_IMG = "appdata.img"
 TEST_LAYER_UUID_PATH = "/etc/os-build-uuid"
 REMOTE_TEST_LAYER_DIR = "test_layer"
 TEST_LAYER_WL_ADDRESS = "0x00106060"
-
-
-@dataclass(slots=True)
-class TestLayerStatus:
-    installed: bool
-    uuid: str | None
-    error: str | None = None
-    check_command: str = f"cat {TEST_LAYER_UUID_PATH}"
-    check_exit_code: int | None = None
-    check_stdout: str = ""
-    check_stderr: str = ""
 
 
 def _check_output(status: TestLayerStatus) -> str:
@@ -226,6 +215,7 @@ def install_test_layer_on_target(
     appdata_img_path: str,
     sudo_password: str | None,
     power_config: dict | None = None,
+    jump_interfaces: list[dict] | None = None,
     usb_serial_config: dict | None = None,
     initial_status: TestLayerStatus | None = None,
     loader_wait_sec: int = 120,
@@ -299,6 +289,7 @@ def install_test_layer_on_target(
         power_result = run_power_reboot_cycles(
             power_config,
             targets_config={target_name: {"host": host}},
+            jump_interfaces=jump_interfaces,
             usb_serial_config=usb_serial_config or {},
             jump=jump,
         )
@@ -310,7 +301,7 @@ def install_test_layer_on_target(
         if not power_result.success:
             raise RuntimeError(f"[{target_name}] AKIP power reboot failed after test layer update")
     else:
-        logger.warning("[%s] power_reboot config is missing; falling back to SSH wait", target_name)
+        logger.warning("[%s] test_settings config is missing; falling back to SSH wait", target_name)
         up_after = wait_for_host_up(jump, host, timeout_sec=reboot_wait_sec, poll_interval=5.0)
         if not up_after.up:
             raise RuntimeError(f"[{target_name}] target did not come back after test layer update: {up_after.error}")
@@ -336,6 +327,7 @@ def ensure_test_layer_for_targets(
     firmware_tmp_dir: str,
     sudo_password: str | None,
     power_config: dict | None = None,
+    jump_interfaces: list[dict] | None = None,
     usb_serial_config: dict | None = None,
 ) -> dict[str, TestLayerStatus]:
     tool_info = ensure_upgrade_tool(jump, upgrade_tool_dir, sudo_password=sudo_password)
@@ -374,6 +366,7 @@ def ensure_test_layer_for_targets(
                     appdata_img_path=appdata_img_path,
                     sudo_password=sudo_password,
                     power_config=power_config,
+                    jump_interfaces=jump_interfaces,
                     usb_serial_config=usb_serial_config,
                     initial_status=status,
                     loader_wait_sec=cfg.get("test_layer_loader_wait_sec", 120),

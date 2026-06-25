@@ -6,38 +6,58 @@ jump:
 profiles:
   cbu1_1:
     lte1:
-      img_zip: "update_files/update_lte.zip"
+      img_zip_USB: "update_files/update_lte_USB.zip"
+      img_zip_OTA: "update_files/update_lte_ota.zip"
       img_name: "lte"
       serial_port: "lte_console"
       loader_wait_sec: 60
+      reboot_down_wait_sec: 60
       reboot_wait_sec: 90
+      expected_version_USB:
+      expected_version_OTA:
+
 
     nvme1:
-      img_zip: "update_files/update_nvme.zip"
+      img_zip_USB: "update_files/update_nvme.zip"
+      img_zip_OTA: "update_files/update_nvme.zip"
       img_name: "nvme"
       serial_port: "nvme_console"
       loader_wait_sec: 60
+      reboot_down_wait_sec: 60
       reboot_wait_sec: 90
+      expected_version_USB:
+      expected_version_OTA:
+
     wifi1:
-      img_zip: "update_files/update_wifi.zip"
+      img_zip_USB: "update_files/update_wifi.zip"
+      img_zip_OTA: "update_files/wifi_fix_2.zip"
       img_name: "wifi"
       serial_port: "wifi_console"
       loader_wait_sec: 60
+      reboot_down_wait_sec: 60
       reboot_wait_sec: 90
+      expected_version_USB:
+      expected_version_OTA:
 
   cbu2_0:
     lte1:
-      img_zip: "update_files/update_lte_cbu2.0.zip"
+      img_zip_USB: "update_files/update_lte_cbu2.0.zip"
+      img_zip_OTA: "update_files/update_lte_cbu2.0.zip"
       img_name: "cpu1"
       serial_port: "cpu1_console"
       loader_wait_sec: 60
+      reboot_down_wait_sec: 60
       reboot_wait_sec: 90
-      expected_version:
+      expected_version_USB:
+      expected_version_OTA:
 
     v2x1:
-      img_zip: "update_files/update_v2x_cbu2.0.zip"
+      img_zip_USB: "update_files/update_v2x_cbu2.0.zip"
+      img_zip_OTA: "update_files/update_v2x_cbu2.0.zip"
       img_name: "cpu2"
       serial_port: "cpu2_console"
       loader_wait_sec: 60
+      reboot_down_wait_sec: 60
       reboot_wait_sec: 90
-      expected_version:
+      expected_version_USB:
+      expected_version_OTA:

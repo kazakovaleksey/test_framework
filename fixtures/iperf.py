@@ -1,10 +1,7 @@
-# fixtures/iperf.py
-
-from dataclasses import dataclass
-
 import allure
 import pytest
 
+from utils.iperf.models import IperfServerHandle
 from utils.targets import ssh_targets
 from utils.iperf.iperf_runner import (
     get_iperf_version,
@@ -14,20 +11,6 @@ from utils.iperf.iperf_runner import (
 from utils.logger import logger
 
 IPERF_SUMMARY_KEY = pytest.StashKey[dict]()
-
-
-@dataclass(slots=True)
-class IperfServerHandle:
-    host: str
-    user: str
-    pid_file: str
-    log_file: str
-    started: bool
-    error: str | None = None
-
-    def require_started(self) -> None:
-        if not self.started:
-            pytest.fail(self.error or f"iperf3 server was not started on {self.host}")
 
 
 def _get_summary(session) -> dict:

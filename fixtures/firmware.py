@@ -92,7 +92,8 @@ def ensure_test_layer_installed(
         upgrade_tool_dir=get_upgrade_tool_dir(firmware_cfg),
         firmware_tmp_dir=get_firmware_tmp_dir(firmware_cfg),
         sudo_password=config.get("ssh", {}).get("jump", {}).get("pass"),
-        power_config=config.get("power_reboot"),
+        power_config=config.get("test_settings") or config.get("power_reboot"),
+        jump_interfaces=config.get("ssh", {}).get("jump", {}).get("interfaces", []),
         usb_serial_config=config.get("usb_serial", {}),
     )
 

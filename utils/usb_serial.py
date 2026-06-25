@@ -2,37 +2,14 @@ from __future__ import annotations
 
 import glob
 import subprocess
-from dataclasses import dataclass
 from typing import Callable
 
 from utils.logger import logger
+from utils.models import UsbSerialResolution
 from utils.ssh_command import q
 
 
 RunCommand = Callable[[str, int], tuple[int, str, str]]
-
-
-@dataclass(frozen=True, slots=True)
-class UsbSerialResolution:
-    alias: str
-    path: str
-    devname: str
-    devlinks: tuple[str, ...]
-    properties: dict[str, str]
-
-    def as_dict(self) -> dict:
-        return {
-            "alias": self.alias,
-            "path": self.path,
-            "devname": self.devname,
-            "devlinks": list(self.devlinks),
-            "properties": self.properties,
-        }
-
-    def summary(self) -> str:
-        serial = self.properties.get("ID_SERIAL_SHORT") or self.properties.get("ID_SERIAL", "")
-        driver = self.properties.get("ID_USB_DRIVER", "")
-        return f"{self.alias}: {self.path} devname={self.devname} driver={driver} serial={serial}"
 
 
 _LOCAL_CACHE: dict[str, UsbSerialResolution] = {}

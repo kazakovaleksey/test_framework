@@ -5,6 +5,7 @@
 
 import time
 from utils.logger import logger
+from utils.network import build_ping_command
 from utils.ssh_command import ssh_command
 
 _MEMTESTER_MB_PER_SEC  = 2
@@ -29,7 +30,7 @@ def memtester_timeout(size_mb: int, passes: int) -> int:
 # Предварительные проверки: хост и утилиты
 # ---------------------------------------------------------------------------
 
-def check_host_reachable(jump, host: str) -> dict:
+def check_host_reachable(jump, host: str, *, interface: str | None = None) -> dict:
     """
     Проверяет доступность хоста через ping и SSH.
     Возвращает dict:
@@ -40,7 +41,8 @@ def check_host_reachable(jump, host: str) -> dict:
     """
     # Ping
     ping_code, _, _ = jump.run(
-        f"ping -c 1 -W 3 {host}", timeout=10
+        build_ping_command(host, count=1, wait_sec=3, interface=interface),
+        timeout=10,
     )
     ping_ok = ping_code == 0
 

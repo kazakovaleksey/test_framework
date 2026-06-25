@@ -20,9 +20,10 @@ def wifi_adapter_host(wifi_adapter_target: ConnectivityTarget) -> str:
 
 @pytest.fixture
 def wifi_adapter_expected(wifi_adapter_target: ConnectivityTarget) -> int:
-    if wifi_adapter_target.expected_wifi_adapters is None:
+    expected = wifi_adapter_target.check("wifi").get("adapters")
+    if expected is None:
         raise ValueError(f"{wifi_adapter_target.name}: expected Wi-Fi adapter count is not set")
-    return wifi_adapter_target.expected_wifi_adapters
+    return int(expected)
 
 
 @pytest.fixture

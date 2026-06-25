@@ -1,5 +1,5 @@
-from models.Interface import Interface
 from utils.config_loader import load_config, load_interfaces_config, RESERVED_SSH_KEYS
+from utils.connectivity.models import Interface
 
 
 def ssh_targets(config: dict | None = None) -> dict:

@@ -35,6 +35,13 @@ class HostUpResult:
 
 
 @dataclass(slots=True)
+class HostDownResult:
+    down:        bool
+    elapsed_sec: float
+    error:       str | None = None
+
+
+@dataclass(slots=True)
 class UnameResult:
     raw:            str
     kernel_version: str | None
@@ -55,3 +62,14 @@ class UpdateUtilResult:
     stdout:    str
     stderr:    str
     success:   bool
+
+
+@dataclass(slots=True)
+class TestLayerStatus:
+    installed: bool
+    uuid: str | None
+    error: str | None = None
+    check_command: str = "cat /etc/os-build-uuid"
+    check_exit_code: int | None = None
+    check_stdout: str = ""
+    check_stderr: str = ""
