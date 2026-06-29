@@ -56,7 +56,7 @@ def jump2(config) -> SSHClient:
         host=j["host"],
         port=j.get("port", 22),
         user=j["user"],
-        auth_cfg={},
+        auth_cfg=j,
         label="jump2",
     )
     yield client

@@ -18,8 +18,6 @@ from utils.param_collectors import (
 from utils.targets import get_all_targets, load_interfaces
 from utils.firmware.firmware_config import get_firmware_targets, load_firmware_config
 from utils.target_filter import filter_items_by_target, get_selected_targets
-from fixtures.load import _is_load_host
-from fixtures.nvme import _is_nvme_host
 
 pytest_plugins = [
     "fixtures.config",
@@ -103,6 +101,14 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.firmware)
             item.add_marker(pytest.mark.destructive)
             item.add_marker(pytest.mark.long)
+
+
+def _is_load_host(name: str, cfg: dict) -> bool:
+    return cfg.get("load", True)
+
+
+def _is_nvme_host(name: str, cfg: dict | None = None) -> bool:
+    return bool(cfg and cfg.get("nvme_mount"))
 
 
 def _jump_interface_names(config: dict) -> list[str]:

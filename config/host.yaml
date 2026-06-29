@@ -3,10 +3,11 @@ active_cbu: cbu1_1
 ssh:
   common:
     jump:
-      host: 10.109.1.123  # 192.168.2.189 10.109.1.188
+      host: 192.168.2.189  # 192.168.2.189 10.109.1.188
       port: 22
       user: user
       pass: "sdsda2020"
+      key_file: "~/.ssh/id_ed25519_to_jump"
       interfaces:
 #        - name: enx00e04c187940
 #          ip: 192.168.1.100
