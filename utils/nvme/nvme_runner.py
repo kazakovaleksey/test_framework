@@ -64,6 +64,28 @@ def _mount_status_cmd(mount_point: str) -> str:
     return f"mountpoint -q {q(mount_point)} && findmnt -n -o SOURCE,TARGET {q(mount_point)}"
 
 
+def _filesystem_free_space_cmd(mount_point: str) -> str:
+    return f"df -h {q(mount_point)} 2>/dev/null || true"
+
+
+def _nvme_mounts_cmd() -> str:
+    return "lsblk -nr -o NAME,MOUNTPOINTS /dev/nvme0n1 2>/dev/null || true"
+
+
+def _actual_nvme_mounts(jump, host: str) -> str:
+    code, out, err = jump.run(_ssh(host, _nvme_mounts_cmd()), timeout=30)
+    if code != 0:
+        return err.strip()
+    return out.strip()
+
+
+def _filesystem_free_space(jump, host: str, mount_point: str) -> str:
+    code, out, err = jump.run(_ssh(host, _filesystem_free_space_cmd(mount_point)), timeout=30)
+    if code != 0:
+        return err.strip()
+    return out.strip()
+
+
 def check_nvme_available(jump, target_name: str, host: str, mount_point: str) -> bool:
     code, out, err = jump.run(_ssh(host, "lsblk -d -o NAME"), timeout=30)
     if code != 0:
@@ -76,22 +98,29 @@ def check_nvme_available(jump, target_name: str, host: str, mount_point: str) ->
 
     code, mount_out, mount_err = jump.run(_ssh(host, _mount_status_cmd(mount_point)), timeout=30)
     if code != 0:
+        actual_mounts = _actual_nvme_mounts(jump, host)
         logger.error(
             f"NVMe mount {mount_point} is not available on {target_name}: "
-            f"stdout={mount_out[:200]} stderr={mount_err[:200]}"
+            f"stdout={mount_out[:200]} stderr={mount_err[:200]} "
+            f"actual_nvme_mounts={actual_mounts[:200]}"
         )
         return False
     logger.info(f"NVMe mount on {target_name}: {mount_point} ({mount_out.strip()})")
 
     test_file = f"{mount_point.rstrip('/')}/nvme_check_test_{target_name}"
-    code, _, err = jump.run(
+    code, out, err = jump.run(
         _ssh(host, f"dd if=/dev/zero of={q(test_file)} bs=1M count=1 2>&1"),
         timeout=60,
     )
 
     if code != 0:
         jump.run(_ssh(host, f"rm -f {q(test_file)}"), timeout=30)
-        logger.error(f"Cannot write NVMe check file on {target_name}: {err[:200]}")
+        dd_output = (out or err or "").strip()
+        free_space = _filesystem_free_space(jump, host, mount_point)
+        logger.error(
+            f"Cannot write NVMe check file on {target_name}: "
+            f"{dd_output[:300]} free_space={free_space[:300]}"
+        )
         return False
 
     jump.run(_ssh(host, f"rm -f {q(test_file)}"), timeout=30)
@@ -111,9 +140,11 @@ def run_dd_write_test(
 ) -> dict:
     code, mount_out, mount_err = jump.run(_ssh(host, _mount_status_cmd(mount_point)), timeout=30)
     if code != 0:
+        actual_mounts = _actual_nvme_mounts(jump, host)
         logger.error(
             f"NVMe mount {mount_point} is not available on {target_name}: "
-            f"stdout={mount_out[:200]} stderr={mount_err[:200]}"
+            f"stdout={mount_out[:200]} stderr={mount_err[:200]} "
+            f"actual_nvme_mounts={actual_mounts[:200]}"
         )
         return {
             "block": block_size_str,
@@ -124,7 +155,7 @@ def run_dd_write_test(
             "actual_speed_mbs": None,
             "success": False,
             "target_name": target_name,
-            "error": f"NVMe mount {mount_point} is not available",
+            "error": f"NVMe mount {mount_point} is not available; actual_nvme_mounts={actual_mounts}",
             "threshold_passed": False,
         }
     logger.info(f"NVMe mount for dd on {target_name}: {mount_point} ({mount_out.strip()})")

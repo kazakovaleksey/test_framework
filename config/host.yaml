@@ -63,7 +63,7 @@ ssh:
         pass:
         ping_only: false
         expected_cpu: 8
-        nvme_mount: /mnt/nvme_test
+        nvme_mount: /megadata
 
       mcu_main:
         host: 192.168.1.24
@@ -87,7 +87,7 @@ ssh:
         pass:
         ping_only: false
         expected_cpu: 8
-        nvme_mount: /mnt/nvme_test
+        nvme_mount: /megadata
         checks:
           lte:
             modems: 4
