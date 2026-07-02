@@ -288,6 +288,7 @@ def install_test_layer_on_target(
         logger.info("[%s] test layer written; running AKIP power reboot", target_name)
         power_result = run_power_reboot_cycles(
             power_config,
+            cycles=1,
             targets_config={target_name: {"host": host}},
             jump_interfaces=jump_interfaces,
             usb_serial_config=usb_serial_config or {},

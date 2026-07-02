@@ -64,6 +64,24 @@ Run all tests with Allure results:
 pytest   --device-id=cbu1.1_19 --alluredir=allure-results
 ```
 
+For a clean current run, clear previous result files before pytest:
+
+```powershell
+Remove-Item -Recurse -Force allure-results, allure-report -ErrorAction SilentlyContinue
+pytest --device-id=cbu1.1_19 --alluredir=allure-results
+allure generate allure-results --clean -o allure-report
+```
+
+To keep Allure history while showing only the latest run on the main page:
+
+```powershell
+if (Test-Path allure-report\history) {
+    New-Item -ItemType Directory -Force allure-results | Out-Null
+    Copy-Item -Recurse -Force allure-report\history allure-results\history
+}
+allure generate allure-results --clean -o allure-report
+```
+
 Useful subsets:
 
 ```bash

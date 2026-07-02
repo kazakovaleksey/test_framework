@@ -19,6 +19,7 @@ class AkipConfig:
     startup_delay_sec: float = 0.2
     channel: int | None = None
     numeric_output: bool = False
+    current_query: str = "MEAS:CURR?"
 
 
 @dataclass(slots=True)

@@ -1,31 +1,30 @@
-active_cbu: cbu1_1
+active_cbu: cbu2_0
 
 ssh:
   common:
     jump:
-      host: 192.168.2.189  # 192.168.2.189 10.109.1.188
+      host: 10.109.1.252  # 192.168.2.189 10.109.1.188
       port: 22
       user: user
       pass: "sdsda2020"
-      key_file: "~/.ssh/id_ed25519_to_jump"
+ #     key_file: "~/.ssh/id_ed25519_to_jump"
       interfaces:
-#        - name: enx00e04c187940
-#          ip: 192.168.1.100
-#          bandwidth: 1000
-#          port: Conn1_2
         - name: enx00e04c680530
           ip: 192.168.1.200
+          bandwidth: 100
+          port: Conn3_1
+        - name: enx00e04c187940
+          ip: 192.168.1.100
           bandwidth: 1000
-          port: Conn1_1
-        - name: enx00e04c0c2e40
-          ip: 192.168.1.201
-          bandwidth: 1000
-          port: Conn1_4
+          port: Conn3_2
         - name: enx00e04c595b38
           ip: 192.168.1.120
           bandwidth: 1000
-          port: Conn1_3
-
+          port: Conn4_1
+        - name: enx00e04c0c2e40
+          ip: 192.168.1.201
+          bandwidth: 1000
+          port: Conn4_2
   profiles:
 ####################CBU1.1###########################
     cbu1_1:
@@ -92,16 +91,10 @@ ssh:
         checks:
           lte:
             modems: 4
-          hsm:
-            available: true
-          wifi:
-            adapters: 2
-            txpower_dbm:
-              wlan0: 27.0
-              wlan1: 23.0
+
 
       v2x1:
-        host: 192.168.1.22
+        host: 192.168.1.20
         port: 22
         user: root
         pass:
@@ -110,24 +103,23 @@ ssh:
         nvme_mount:
         checks:
           wifi:
-            adapters: 2
+            adapters: 3
             txpower_dbm:
-              wlan0: 27.0
-              wlan1: 23.0
+              wlan0: 20.0
+              wlan1: 20.0
+              wlan2: 20.0
+          hsm:
+            available: true
       v2x2:
-        host: 192.168.1.23
+        host: 192.168.1.21
         port: 22
         user: root
         pass:
-        ping_only: false
+        ping_only: true
         expected_cpu: 8
         nvme_mount:
         checks:
-          wifi:
-            adapters: 2
-            txpower_dbm:
-              wlan0: 27.0
-              wlan1: 23.0
+
 
       mcu_main:
         host: 192.168.1.24

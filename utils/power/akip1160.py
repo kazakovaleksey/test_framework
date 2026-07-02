@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 
 from utils.logger import logger
@@ -70,6 +71,11 @@ class Akip1160:
     def set_voltage(self, volts: float) -> None:
         self._write_with_channel(f"VOLT {volts:g}")
 
+    def measure_current(self) -> float:
+        if self.config.channel is not None:
+            self.write(f"INST:NSEL {self.config.channel}")
+        return _parse_float_response(self.query(self.config.current_query), "AKIP current")
+
     def output(self, enabled: bool) -> None:
         if self.config.numeric_output:
             value = "1" if enabled else "0"
@@ -105,6 +111,11 @@ class RemoteAkip1160:
 
     def set_voltage(self, volts: float) -> None:
         self._write_with_channel(f"VOLT {volts:g}")
+
+    def measure_current(self) -> float:
+        if self.config.channel is not None:
+            self.write(f"INST:NSEL {self.config.channel}")
+        return _parse_float_response(self.query(self.config.current_query), "AKIP current")
 
     def output(self, enabled: bool) -> None:
         if self.config.numeric_output:
@@ -181,3 +192,10 @@ finally:
         if out.strip():
             logger.info("AKIP remote response: %s", out.strip())
         return out
+
+
+def _parse_float_response(response: str, label: str) -> float:
+    match = re.search(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", response)
+    if not match:
+        raise AkipError(f"{label} response is not numeric: {response!r}")
+    return float(match.group(0))

@@ -41,8 +41,8 @@ profiles:
 
   cbu2_0:
     lte1:
-      img_zip_USB: "update_files/update_lte_cbu2.0.zip"
-      img_zip_OTA: "update_files/update_lte_cbu2.0.zip"
+      img_zip_USB: "update_files/cpu1_fix.zip"
+      img_zip_OTA: "update_files/cpu1_fix.zip"
       img_name: "cpu1"
       serial_port: "cpu1_console"
       loader_wait_sec: 60
@@ -52,8 +52,8 @@ profiles:
       expected_version_OTA:
 
     v2x1:
-      img_zip_USB: "update_files/update_v2x_cbu2.0.zip"
-      img_zip_OTA: "update_files/update_v2x_cbu2.0.zip"
+      img_zip_USB: "update_files/cpu2_fix.zip"
+      img_zip_OTA: "update_files/cpu2_fix.zip"
       img_name: "cpu2"
       serial_port: "cpu2_console"
       loader_wait_sec: 60

@@ -1,30 +1,20 @@
-# Passive udev-based aliases. Prefer /dev/serial/by-id when it is available;
-# direct /dev/ttyUSB* names are intentionally not used because they can shift.
+# AKIP must be CH341 on /dev/ttyUSB0. Other serial ports are fixed.
 akip:
+  path: /dev/ttyUSB0
   match:
     ID_USB_DRIVER: ch341
-  prefer: by-id
 
 lte_console:
-  match:
-    ID_SERIAL_SHORT: DQ01PV4F
-  prefer: by-id
+  path: /dev/ttyUSB1
 
 nvme_console:
-  match:
-    ID_SERIAL_SHORT: DQ01PY1I
-  prefer: by-id
+  path: /dev/ttyUSB2
+
 wifi_console:
-  match:
-    ID_SERIAL_SHORT: DQ01PWYX
-  prefer: by-id
+  path: /dev/ttyUSB3
 
 cpu1_console:
-  match:
-    ID_SERIAL_SHORT: DQ01PV4F
-  prefer: by-id
+  path: /dev/ttyUSB1
 
 cpu2_console:
-  match:
-    ID_SERIAL_SHORT: DQ01PWYX
-  prefer: by-id
+  path: /dev/ttyUSB2

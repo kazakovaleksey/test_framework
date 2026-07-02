@@ -61,7 +61,7 @@ profiles:
         mtu: 1500
         ip: 192.168.10.1
         mask: 24
-
+####################################  interfaces_2:
 
   interfaces_2:
     lte1:
@@ -84,34 +84,23 @@ profiles:
         ifname: usb3
         mtu: 1500
 
-    nvme1:
+    v2x1:
       - name: loopback
         ifname: lo
         mtu: 65536
-      - name: LTE_link1
+      - name: v2x_link_1
         ifname: eth0
         mtu: 1500
-      - name: LTE_link2
+      - name: v2x_link_2
         ifname: eth1
         mtu: 1500
-      - name: wifi_ap
+      - name: wifi_ap_0
+        ifname: wlan0
+      - name: wifi_v2x_1
+        ifname: wlan1
+      - name: wifi_v2x_2
         ifname: wlan0
         mtu: 1500
         ip: 192.168.10.1
         mask: 24
 
-    nvme2:
-      - name: loopback
-        ifname: lo
-        mtu: 65536
-      - name: LTE_link1
-        ifname: eth0
-        mtu: 1500
-      - name: LTE_link2
-        ifname: eth1
-        mtu: 1500
-      - name: wifi_ap
-        ifname: wlan0
-        mtu: 1500
-        ip: 192.168.10.1
-        mask: 24

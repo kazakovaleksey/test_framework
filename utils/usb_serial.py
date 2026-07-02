@@ -57,6 +57,20 @@ def _format_candidates(candidates: list[UsbSerialResolution]) -> str:
     return "\n".join(f"- {candidate.summary()}" for candidate in candidates)
 
 
+def _configured_path(device_config: dict) -> str:
+    return str(device_config.get("path") or device_config.get("port") or "").strip()
+
+
+def _direct_resolution(alias: str, path: str) -> UsbSerialResolution:
+    return UsbSerialResolution(
+        alias=alias,
+        path=path,
+        devname=path,
+        devlinks=(),
+        properties={"DEVNAME": path},
+    )
+
+
 def _resolve(
     *,
     alias: str,
@@ -65,11 +79,19 @@ def _resolve(
     udevadm_info: Callable[[str], tuple[int, str, str]],
 ) -> UsbSerialResolution:
     match = device_config.get("match") or {}
-    if not isinstance(match, dict) or not match:
-        raise ValueError(f"usb_serial.{alias}.match must be a non-empty mapping")
+    if not isinstance(match, dict):
+        raise ValueError(f"usb_serial.{alias}.match must be a mapping")
+
+    configured_path = _configured_path(device_config)
+    if configured_path and not match:
+        resolution = _direct_resolution(alias, configured_path)
+        logger.info("USB serial hardcoded: %s", resolution.summary())
+        return resolution
+    if not configured_path and not match:
+        raise ValueError(f"usb_serial.{alias} must define path or non-empty match")
 
     prefer = str(device_config.get("prefer", "by-id"))
-    devices = list_devices()
+    devices = [configured_path] if configured_path else list_devices()
     candidates: list[UsbSerialResolution] = []
     scanned: list[UsbSerialResolution] = []
 
@@ -96,14 +118,24 @@ def _resolve(
 
     if len(candidates) != 1:
         expected = ", ".join(f"{key}={value}" for key, value in match.items())
+        scope = f"Configured path: {configured_path}\n" if configured_path else ""
         raise RuntimeError(
             f"USB serial alias '{alias}' resolved to {len(candidates)} devices, expected 1.\n"
+            f"{scope}"
             f"Match: {expected}\n"
             f"Matched devices:\n{_format_candidates(candidates)}\n"
             f"All scanned ttyUSB devices:\n{_format_candidates(scanned)}"
         )
 
     resolution = candidates[0]
+    if configured_path:
+        resolution = UsbSerialResolution(
+            alias=resolution.alias,
+            path=configured_path,
+            devname=resolution.devname,
+            devlinks=resolution.devlinks,
+            properties=resolution.properties,
+        )
     logger.info("USB serial resolved: %s", resolution.summary())
     return resolution
 

@@ -42,15 +42,12 @@ def _now_iso() -> str:
 def test_timing(request):
     started_at = _now_iso()
     started = time.monotonic()
-    allure.dynamic.parameter("test_started_at", started_at)
     logger.info("[%s] test started at %s", request.node.nodeid, started_at)
 
     yield
 
     finished_at = _now_iso()
     elapsed_sec = time.monotonic() - started
-    allure.dynamic.parameter("test_finished_at", finished_at)
-    allure.dynamic.parameter("test_elapsed_sec", f"{elapsed_sec:.3f}")
     logger.info(
         "[%s] test finished at %s elapsed=%.3fs",
         request.node.nodeid,

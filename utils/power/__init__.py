@@ -8,6 +8,7 @@ from utils.power.models import (
     VoltageScenario,
 )
 from utils.power.power_reboot import (
+    measure_akip_current,
     run_power_reboot_cycles,
     run_power_voltage_check,
 )

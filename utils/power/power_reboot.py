@@ -307,6 +307,7 @@ def _build_psu_config(
         startup_delay_sec=float(akip_cfg.get("startup_delay_sec", 0.2)),
         channel=akip_cfg.get("channel"),
         numeric_output=bool(akip_cfg.get("numeric_output", False)),
+        current_query=str(akip_cfg.get("current_query", "MEAS:CURR?")),
     )
     return psu_config, port_resolution.path
 
@@ -325,6 +326,7 @@ def _power_config(config: dict) -> dict:
 def run_power_reboot_cycles(
     config: dict,
     *,
+    cycles: int | None = None,
     targets_config: dict | None = None,
     jump_interfaces: list[dict] | None = None,
     usb_serial_config: dict | None = None,
@@ -341,7 +343,7 @@ def run_power_reboot_cycles(
     )
     akip_cfg = power_config.get("akip", {})
     voltage = float(akip_cfg.get("voltage", 24))
-    cycles_count = int(power_config.get("cycles", 1))
+    cycles_count = int(cycles if cycles is not None else power_config.get("cycles", 1))
     power_off_sec = float(power_config.get("power_off_sec", 2))
     boot_wait_sec = float(power_config.get("boot_wait_sec", 8))
     between_cycles_sec = float(power_config.get("between_cycles_sec", 4))
@@ -395,6 +397,24 @@ def run_power_reboot_cycles(
         started_at=started_at,
         finished_at=_now_iso(),
     )
+
+
+def measure_akip_current(
+    config: dict,
+    *,
+    usb_serial_config: dict | None = None,
+    jump=None,
+) -> float:
+    power_config = _power_config(config)
+    psu_config, akip_port = _build_psu_config(
+        power_config,
+        usb_serial_config=usb_serial_config,
+        jump=jump,
+    )
+    with _psu_context(jump, psu_config) as psu:
+        current_a = psu.measure_current()
+    logger.info("AKIP current on %s: %.6f A", akip_port, current_a)
+    return current_a
 
 
 def run_power_voltage_check(

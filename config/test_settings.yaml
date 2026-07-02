@@ -1,5 +1,5 @@
 power:
-  cycles: 1
+  cycles: 15
   between_cycles_sec: 4
   power_off_sec: 2
   boot_wait_sec: 8
@@ -15,12 +15,17 @@ power:
     voltage: 24
     channel:
     numeric_output: false
+    current_query: "MEAS:CURR?"
 
   ping:
     count: 4
     timeout_sec: 3
     retry_count: 3
     retry_interval_sec: 5
+
+  current:
+    min_a: 0
+    max_a:
 
 test_cases:
   power:
@@ -65,3 +70,7 @@ test_cases:
       percent_cases:
         - percent: 5
           passes: 1
+#        - percent: 40
+#          passes: 1
+#        - percent: 80
+#          passes: 1
