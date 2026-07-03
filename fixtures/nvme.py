@@ -3,6 +3,7 @@ import pytest
 
 NVME_SUMMARY_KEY = pytest.StashKey[dict]()
 NVME_FIO_SUMMARY_KEY = pytest.StashKey[dict]()
+NVME_MULTIFLOW_SUMMARY_KEY = pytest.StashKey[dict]()
 
 
 def _get_nvme_summary(session) -> dict:
@@ -25,6 +26,17 @@ def _get_nvme_fio_summary(session) -> dict:
 @pytest.fixture()
 def nvme_fio_summary(request) -> dict:
     return _get_nvme_fio_summary(request.session)
+
+
+def _get_nvme_multiflow_summary(session) -> dict:
+    if NVME_MULTIFLOW_SUMMARY_KEY not in session.stash:
+        session.stash[NVME_MULTIFLOW_SUMMARY_KEY] = {}
+    return session.stash[NVME_MULTIFLOW_SUMMARY_KEY]
+
+
+@pytest.fixture()
+def nvme_multiflow_summary(request) -> dict:
+    return _get_nvme_multiflow_summary(request.session)
 
 
 def _is_nvme_host(name: str, cfg: dict | None = None) -> bool:

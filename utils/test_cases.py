@@ -51,6 +51,56 @@ def nvme_write_cases() -> list[tuple[str, int, str, int, str]]:
     ]
 
 
+def nvme_multiflow_cases() -> list[tuple[str, str, int, int, int, str, str, int, str]]:
+    cases = load_test_cases()
+    throughput = _case_group("throughput")
+    raw_group = throughput.get("nvme_multiflow", cases.get("nvme_multiflow", {}))
+    if not isinstance(raw_group, dict):
+        raw_group = {}
+
+    prep = raw_group.get("prep", {})
+    prep_filename = str(prep.get("filename", "test_random_10G"))
+    prep_size_mb = int(prep.get("size_mb", 10240))
+
+    raw_cases = raw_group.get("cases", [])
+    if not raw_cases:
+        raw_cases = [
+            {
+                "rw": "randread",
+                "bs": "4k",
+                "numjobs": 4,
+                "iodepth": 32,
+                "runtime_sec": 60,
+                "ioengine": "libaio",
+                "expected_bw": "400 MB/s",
+            },
+            {
+                "rw": "randwrite",
+                "bs": "4k",
+                "numjobs": 4,
+                "iodepth": 32,
+                "runtime_sec": 60,
+                "ioengine": "libaio",
+                "expected_bw": "200 MB/s",
+            },
+        ]
+
+    return [
+        (
+            str(item["rw"]),
+            str(item["bs"]),
+            int(item["numjobs"]),
+            int(item["iodepth"]),
+            int(item["runtime_sec"]),
+            str(item.get("ioengine", "libaio")),
+            prep_filename,
+            prep_size_mb,
+            str(item["expected_bw"]),
+        )
+        for item in raw_cases
+    ]
+
+
 def cpu_load_cases() -> list[tuple[int, int]]:
     cases = load_test_cases()
     raw = _case_group("load").get("cpu", cases.get("cpu_load", []))

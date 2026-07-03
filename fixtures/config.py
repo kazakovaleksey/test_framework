@@ -78,15 +78,20 @@ def pytest_sessionstart(session):
 def pytest_sessionfinish(session, exitstatus):
     from pathlib import Path
     from fixtures.iperf import _get_summary as _get_iperf_summary
-    from fixtures.nvme import _get_nvme_summary, _get_nvme_fio_summary
+    from fixtures.nvme import _get_nvme_summary, _get_nvme_fio_summary, _get_nvme_multiflow_summary
     from utils.iperf.iperf_report import build_summary_html
-    from utils.nvme.nvme_report import build_nvme_summary_html, build_nvme_fio_summary_html
+    from utils.nvme.nvme_report import (
+        build_nvme_summary_html,
+        build_nvme_fio_summary_html,
+        build_nvme_multiflow_summary_html,
+    )
     from utils.logger import logger
 
     device_id = session.config.getoption("--device-id")
     iperf_summary = _get_iperf_summary(session)
     nvme_summary = _get_nvme_summary(session)
     nvme_fio_summary = _get_nvme_fio_summary(session)
+    nvme_multiflow_summary = _get_nvme_multiflow_summary(session)
 
     report_dir = Path(session.config.rootpath) / "report"
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -124,3 +129,14 @@ def pytest_sessionfinish(session, exitstatus):
         logger.info(f"nvme fio сводка: {path}")
     else:
         logger.info("nvme_fio_summary пустой, файл не создаётся")
+
+    # ── nvme multiflow ─────────────────────────────────────────────────
+    if nvme_multiflow_summary:
+        path = report_dir / f"nvme_multiflow_summary_{device_id}.html"
+        path.write_text(
+            build_nvme_multiflow_summary_html(nvme_multiflow_summary, device_id),
+            encoding="utf-8",
+        )
+        logger.info(f"nvme multiflow сводка: {path}")
+    else:
+        logger.info("nvme_multiflow_summary пустой, файл не создаётся")

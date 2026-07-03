@@ -154,3 +154,84 @@ def run_nvme_fio_write_case(
         "avg_speed_mbs": stats["avg_speed_mbs"],
         "results": results,
     }
+
+
+def run_nvme_multiflow_case(
+    *,
+    jump,
+    target_name: str,
+    host: str,
+    mount_point: str,
+    rw: str,
+    bs: str,
+    numjobs: int,
+    iodepth: int,
+    runtime_sec: int,
+    ioengine: str,
+    prep_filename: str,
+    prep_size_mb: int,
+    expected_bw: str,
+) -> tuple[list[dict], dict]:
+    from utils.nvme.nvme_multiflow_runner import (
+        ensure_multiflow_prep_file,
+        run_multiflow_fio_test,
+    )
+
+    if not ensure_multiflow_prep_file(
+        jump, target_name, host, mount_point, prep_filename, prep_size_mb
+    ):
+        result = {
+            "rw": rw,
+            "bs": bs,
+            "numjobs": numjobs,
+            "iodepth": iodepth,
+            "runtime_sec": runtime_sec,
+            "ioengine": ioengine,
+            "prep_file": prep_filename,
+            "expected_speed": expected_bw,
+            "actual_speed_mbs": None,
+            "actual_iops": None,
+            "success": False,
+            "target_name": target_name,
+            "error": f"Failed to prepare multiflow test file {prep_filename}",
+            "threshold_passed": False,
+        }
+        return [result], {
+            "rw": rw,
+            "bs": bs,
+            "numjobs": numjobs,
+            "iodepth": iodepth,
+            "runtime_sec": runtime_sec,
+            "expected_speed": expected_bw,
+            "actual_iops": None,
+            "avg_speed_mbs": None,
+            "results": [result],
+        }
+
+    result = run_multiflow_fio_test(
+        jump=jump,
+        target_name=target_name,
+        host=host,
+        mount_point=mount_point,
+        rw=rw,
+        bs=bs,
+        numjobs=numjobs,
+        iodepth=iodepth,
+        runtime_sec=runtime_sec,
+        ioengine=ioengine,
+        prep_filename=prep_filename,
+        expected_bw=expected_bw,
+    )
+    results = [result]
+    summary_entry = {
+        "rw": rw,
+        "bs": bs,
+        "numjobs": numjobs,
+        "iodepth": iodepth,
+        "runtime_sec": runtime_sec,
+        "expected_speed": expected_bw,
+        "actual_iops": result.get("actual_iops"),
+        "avg_speed_mbs": result.get("actual_speed_mbs"),
+        "results": results,
+    }
+    return results, summary_entry
