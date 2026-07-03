@@ -149,3 +149,39 @@ def attach_nvme_pair(results: list[dict], target_name: str) -> None:
         name="Детальные результаты NVMe dd (JSON)",
         attachment_type=allure.attachment_type.JSON,
     )
+
+
+def build_nvme_fio_html(results: list[dict], target_name: str) -> str:
+    """HTML для одного fio-теста (attach внутри теста)."""
+    rows = "".join(_row(r, target_name) for r in results)
+    return _wrap_html(f"NVMe fio: {target_name}", rows, _HEADERS)
+
+
+def build_nvme_fio_summary_html(
+    nvme_fio_summary: dict[str, list[dict]],
+    device_id: str = "",
+) -> str:
+    rows = ""
+    for target_name, entries in nvme_fio_summary.items():
+        for entry in entries:
+            rows += _summary_row(target_name, entry)
+
+    title = "NVMe fio сводка"
+    if device_id:
+        title += f" [{device_id}]"
+
+    return _wrap_html(title, rows, _HEADERS)
+
+
+def attach_nvme_fio_pair(results: list[dict], target_name: str) -> None:
+    """Прикрепляет HTML-таблицу и JSON fio к Allure."""
+    allure.attach(
+        body=build_nvme_fio_html(results, target_name),
+        name=f"NVMe fio: {target_name}",
+        attachment_type=allure.attachment_type.HTML,
+    )
+    allure.attach(
+        body=json.dumps(results, indent=2, default=str),
+        name="Детальные результаты NVMe fio (JSON)",
+        attachment_type=allure.attachment_type.JSON,
+    )

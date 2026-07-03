@@ -91,6 +91,10 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.throughput)
             item.add_marker(pytest.mark.destructive)
             item.add_marker(pytest.mark.long)
+        if "/tests/throughput/test_nvme_fio.py" in f"/{nodeid}":
+            item.add_marker(pytest.mark.throughput)
+            item.add_marker(pytest.mark.destructive)
+            item.add_marker(pytest.mark.long)
         if "/tests/load/" in f"/{nodeid}":
             item.add_marker(pytest.mark.load)
             item.add_marker(pytest.mark.long)
