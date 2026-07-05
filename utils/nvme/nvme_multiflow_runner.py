@@ -17,9 +17,12 @@ from utils.nvme.nvme_runner import (
 from utils.ssh_command import q
 
 
+# def _io_stat_key(rw: str) -> str:
+#     return "read" if rw.startswith("read") else "write"
 def _io_stat_key(rw: str) -> str:
-    return "read" if rw.startswith("read") else "write"
-
+    if "write" in rw:
+        return "write"
+    return "read"
 
 def _parse_fio_aggregate(output: str, rw: str) -> tuple[float, float, float] | None:
     """
