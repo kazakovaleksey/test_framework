@@ -1,22 +1,29 @@
 # Хранение результатов HW-тестов и интеграция с Jira
 
-> **Статус:** черновик для обсуждения  
-> **Дата:** 2026-07-04  
-> **Контекст:** Jira Cloud, MinIO/S3 доступен, прогоны с lab PC (ручной запуск)
+> **Статус:** черновик для обсуждения (не реализовано)  
+> **Дата:** 2026-07-07  
+> **Контекст:** Jira Cloud, MinIO/S3, ручные прогоны с lab PC, `--device-id`
 
-Документ описывает варианты централизованного хранения результатов pytest/Allure,
-разделение по устройствам и прогонам, интеграцию с Jira. Реализация **не начата**.
+**Основной вариант:** MinIO для blobs + индекс metadata (ndjson/SQLite) + Reports Portal для фильтров + static Allure HTML на прогон + Jira REST.
 
----
+## Чеклист для обсуждения
 
-## Открытые вопросы для обсуждения
+- [ ] Retention в MinIO: 90 / 180 дней / без лимита?
+- [ ] Reports Portal: FastAPI или только static HTML + JS?
+- [ ] Обязателен ли `--jira-issue` при каждом прогоне?
+- [ ] Кто имеет доступ к bucket и Portal?
+- [ ] Нужен ли Allure TestOps / Xray позже?
 
-- [ ] Retention: сколько дней хранить прогоны в MinIO (90 / 180 / без лимита)?
-- [ ] Кто имеет доступ к bucket (только QA / вся команда HW)?
-- [ ] Обязателен ли `--jira-issue` при каждом прогоне или только для релизных проверок?
-- [ ] Нужен ли allure-docker-service (веб-UI с history) или достаточно static HTML в MinIO?
-- [ ] Бюджет/интерес к Xray Cloud или Allure TestOps?
-- [ ] Формат `device_id`: как сейчас (`cbu1.1_19`, `025`) — зафиксировать в README?
+## План реализации (todo)
+
+- [ ] Схема `metadata.json` с `tests[]` из junit (фильтры NVMe, power_reboot)
+- [ ] `scripts/run_hw_tests` + `extract_run_metadata.py` + allure generate
+- [ ] Upload в MinIO (`mc`) по `device_id/run_id/`
+- [ ] `update_runs_index.py` → `runs_index.ndjson`
+- [ ] Reports Portal (FastAPI) — фильтры device / marker / failed / test name
+- [ ] nginx или MinIO static для `allure-report/index.html`
+- [ ] Allure history per `device_id`
+- [ ] `publish_to_jira.py` — Jira Cloud REST
 
 ---
 
@@ -64,13 +71,13 @@ s3://<bucket>/cbu-hw-tests/
     run_id=<run_id>/
       metadata.json
       allure-results.tar.gz
-      allure-report.tar.gz
+      allure-report/            # static HTML
       report.tar.gz
       logs/test.log
-      pytest-junit.xml
+      junit.xml
 ```
 
-**metadata.json:**
+**metadata.json** (минимум):
 
 ```json
 {
@@ -111,42 +118,27 @@ flowchart TB
 
 ---
 
-## Варианты реализации
+## Варианты реализации (от простого к полному)
 
-### A — только локальный архив (1–2 дня)
+### Вариант A — только локальный архив
 
-Wrapper `scripts/run_hw_tests.sh`:
+Wrapper `scripts/run_tests.sh`: архив в `artifacts/local/<device_id>/<run_id>/`, очистка, pytest, allure.
 
-1. Архив `allure-results/` → `artifacts/local/<device_id>/<run_id>/`
-2. Очистка рабочих папок
-3. pytest + allure generate + копирование report/logs
+### Вариант B — MinIO (рекомендуется)
 
-**Плюсы:** быстро, без инфры. **Минусы:** нет общего доступа, Jira вручную.
+Upload после прогона, bucket `cbu-hw-tests`, `mc` / aws cli, static hosting или nginx.
 
-### B — MinIO как хранилище (рекомендуется)
+### Вариант C — Allure-сервер
 
-Upload после прогона, bucket `cbu-hw-tests`, lifecycle 90d, просмотр через static hosting или presigned URL.
+Allure TestOps (платно), allure-docker-service (self-hosted), GitLab Pages.
 
-**Плюсы:** централизовано, несколько lab PC. **Минусы:** скрипт upload + ACL.
+### Вариант D — Jira
 
-### C — Allure-сервер
+Xray / Zephyr (платно) или `publish_to_jira.py` (REST API v3).
 
-| Инструмент | Когда |
-|------------|-------|
-| Allure TestOps | enterprise + Jira sync, платно |
-| allure-docker-service | self-hosted UI + history, бесплатно |
-| GitLab Pages | если прогоны в CI |
+### Вариант E — ReportPortal / PostgreSQL
 
-### D — Jira Cloud
-
-| Решение | Комментарий |
-|---------|-------------|
-| Xray / Zephyr Scale | formal test management, платно |
-| Custom REST | comment + attachment + ссылка на MinIO, дёшево |
-
-### E — ReportPortal / PostgreSQL
-
-Избыточно на старте при наличии MinIO + metadata.json.
+На старте избыточно при MinIO + metadata.
 
 ---
 
@@ -154,58 +146,250 @@ Upload после прогона, bucket `cbu-hw-tests`, lifecycle 90d, прос
 
 **Принцип:** рабочие папки перезаписываются, архив в MinIO — нет.
 
-| Где | Перезапись? |
-|-----|-------------|
-| `allure-results/`, `allure-report/`, `report/`, `logs/` локально | Да (каждый прогон) |
-| MinIO `device_id=.../run_id=.../` | **Нет** — каждый прогон = новый каталог |
-
 ```
-device_id=cbu1.1_19/
+s3://cbu-hw-tests/device_id=cbu1.1_19/
   run_id=2026-07-03T200000Z/
   run_id=2026-07-03T232800Z/
   run_id=2026-07-04T091500Z/
 ```
 
-**Allure trends:** цепочка `history/` **per device_id** — копируется из последнего архива перед `allure generate`, сохраняется в новый `run_id/`.
-
-**Просмотр истории:**
-
-| Уровень | Где |
-|---------|-----|
-| Один прогон | `.../run_id=.../allure-report/` |
-| Список прогонов | index по metadata.json (Фаза 2) |
-| Trends | history per device_id |
+Allure `history/` — отдельная цепочка **per device_id**.
 
 ---
 
-## Дорожная карта (черновик)
+# Детальная архитектура: S3/MinIO + метаданные + просмотр
 
-### Фаза 1 — прогон + MinIO
+## Три слоя
 
-- [ ] `scripts/run_hw_tests.sh` (`--device-id`, `--jira-issue`, markers)
-- [ ] Upload в MinIO, `metadata.json`, `--junitxml`
-- [ ] Allure history per device_id
+```mermaid
+flowchart TB
+  subgraph layer1 [Слой1 Хранилище blobs]
+    minio[(MinIO bucket)]
+    minio --> allureHtml[allure-report per run]
+    minio --> logs[logs report tar]
+  end
+  subgraph layer2 [Слой2 Индекс метаданных]
+    metaPerRun[metadata.json per run]
+    globalIndex[runs_index.ndjson или SQLite]
+    metaPerRun --> globalIndex
+  end
+  subgraph layer3 [Слой3 Просмотр]
+    portal[Reports Portal]
+    allureUi[Allure static HTML]
+    jira[Jira Cloud]
+    portal -->|ссылка| allureUi
+    portal --> jira
+  end
+  layer1 --> layer2 --> layer3
+```
 
-### Фаза 2 — просмотр
+| Слой | Что это | Роль |
+|------|---------|------|
+| **MinIO** | файлы: Allure HTML, логи, tar | blob-хранилище |
+| **Индекс** | metadata.json + сводный индекс | «база» для поиска |
+| **Портал** | веб-приложение | фильтры + ссылки на Allure |
 
-- [ ] Static hosting / presigned URL
-- [ ] Index-страница прогонов per device_id
-
-### Фаза 3 — Jira
-
-- [ ] `publish_to_jira.py` (comment + attachment + link)
-- [ ] Оценка Xray / TestOps
+**Allure — не сервер и не БД.** Это готовый HTML одного прогона. Allure TestOps не обязателен.
 
 ---
 
-## Оценка трудозатрат
+## «База данных» отчётов
 
-| Фаза | Срок |
-|------|------|
-| Фаза 1 | 2–4 дня |
-| Фаза 2 | 1–2 дня |
-| Фаза 3 | 1–2 дня |
-| Xray / TestOps | недели + лицензия |
+### Уровень 1: metadata.json
+
+```json
+{
+  "run_id": "2026-07-03T232800Z",
+  "device_id": "cbu1.1_19",
+  "active_cbu": "cbu2_0",
+  "started_at": "2026-07-03T20:26:09Z",
+  "markers": ["throughput", "destructive"],
+  "jira_issue": "HWP-1234",
+  "summary": { "passed": 12, "failed": 1, "skipped": 0 },
+  "tests": [
+    {
+      "nodeid": "tests/throughput/test_nvme_multiflow.py::test_nvme_multiflow_fio[...]",
+      "name": "test_nvme_multiflow_fio",
+      "file": "tests/throughput/test_nvme_multiflow.py",
+      "markers": ["throughput", "destructive", "long"],
+      "outcome": "failed",
+      "duration_sec": 109.6
+    },
+    {
+      "nodeid": "tests/power/test_akip_power_reboot.py::test_akip_power_reboot",
+      "name": "test_akip_power_reboot",
+      "markers": ["power", "destructive"],
+      "outcome": "passed"
+    }
+  ],
+  "artifacts": {
+    "allure_report_url": "https://reports.hw.local/.../allure-report/index.html"
+  }
+}
+```
+
+**Источник `tests[]`:** `extract_run_metadata.py` парсит `report/junit.xml` (`pytest --junitxml`).
+
+### Уровень 2: глобальный индекс
+
+- **Старт:** `s3://cbu-hw-tests/_index/runs_index.ndjson`
+- **Позже (>1000 прогонов):** SQLite `reports_index.db` (таблицы `runs`, `tests`)
+
+Портал читает индекс, не сканирует весь bucket.
+
+---
+
+## Как просматривать отчёты
+
+### UI 1 — Allure HTML (один прогон)
+
+| Способ | Программа |
+|--------|-----------|
+| Static hosting | MinIO website или nginx |
+| Временная ссылка | `mc share download` |
+
+Генерация: `allure generate` на lab PC.
+
+### UI 2 — Reports Portal (каталог + фильтры)
+
+| Компонент | Технология |
+|-----------|------------|
+| Backend | Python FastAPI |
+| Данные | runs_index.ndjson или SQLite |
+| Деплой | Docker на VM рядом с MinIO |
+
+```
+Filters: Device [▼]  Marker [power▼]  Failed only [☑]  Test name [nvme___]
+
+| run_id | device | date | pass | fail | markers | Jira | [Allure] [Log] |
+```
+
+**Упрощение:** static `index.html` + `runs.json` в MinIO, фильтры на client-side JS.
+
+---
+
+## Примеры фильтров
+
+| Запрос | Реализация |
+|--------|------------|
+| Все отчёты по устройству | `device_id = 'cbu1.1_19'` |
+| Все устройства, тест power_reboot | `tests.name LIKE '%power_reboot%'` или marker `power` |
+| NVMe speed провален | `tests.file LIKE '%test_nvme%'` AND `outcome='failed'` |
+| Прогоны по Jira | `jira_issue = 'HWP-1234'` |
+
+---
+
+## Через какое приложение ходить в хранилище
+
+| Кто | Задача | Инструмент |
+|-----|--------|------------|
+| Lab PC | upload | mc / aws cli |
+| Админ | просмотр файлов | MinIO Console |
+| QA / HW | список, фильтры | Reports Portal |
+| Любой | детальный отчёт | браузер → Allure HTML |
+| Скрипт | Jira | publish_to_jira.py |
+
+---
+
+## Pipeline по шагам
+
+### Шаг 0 — инфра (один раз)
+
+MinIO bucket + lifecycle 90d → nginx/static → Docker Portal → Jira API token.
+
+### Шаг 1 — прогон (lab PC)
+
+1. `run_id` = UTC timestamp
+2. `mc cp` history для device_id
+3. Очистка `allure-results/`
+4. pytest `--device-id --alluredir --junitxml=report/junit.xml`
+5. allure generate
+6. python extract_run_metadata.py → metadata.json
+
+### Шаг 2 — upload
+
+1. mc cp --recursive → device_id/run_id/
+2. python update_runs_index.py → append в runs_index.ndjson
+
+### Шаг 3 — просмотр
+
+1. Браузер → Portal → фильтры
+2. Клик Allure → static HTML
+3. Опционально publish_to_jira.py
+
+```mermaid
+sequenceDiagram
+  participant Eng as Lab PC
+  participant Pytest as pytest
+  participant Meta as extract_metadata
+  participant MC as mc
+  participant Portal as Portal
+  participant Jira as Jira
+
+  Eng->>Pytest: run_hw_tests
+  Pytest->>Meta: junit.xml
+  Eng->>MC: upload
+  MC->>MC: update index
+  Eng->>Jira: publish optional
+  Eng->>Portal: browse and filter
+```
+
+---
+
+## Дорожная карта
+
+### Фаза 1 — дисциплина прогона (локально + MinIO)
+
+1. Wrapper `scripts/run_hw_tests.sh`
+2. metadata.json + junit
+3. Upload MinIO
+4. Прямые URL Allure
+
+### Фаза 2 — Reports Portal
+
+1. FastAPI + фильтры
+2. Index по device_id
+
+### Фаза 3 — Jira Cloud
+
+1. publish_to_jira.py
+2. Retention policy
+
+---
+
+## Фазы (оценки)
+
+| Фаза | Содержание | Срок |
+|------|------------|------|
+| **1** | run_hw_tests + metadata + mc upload + прямые URL Allure | 1 неделя |
+| **2** | Reports Portal (фильтры) | 1 неделя |
+| **3** | Jira publish + retention | 3–5 дней |
+| **4** | SQLite index, nginx, polish | по необходимости |
+
+---
+
+## Файлы в репозитории (план)
+
+```
+scripts/run_hw_tests.sh
+scripts/extract_run_metadata.py
+scripts/upload_run_to_minio.sh
+scripts/update_runs_index.py
+scripts/publish_to_jira.py
+portal/app.py
+docs/plans/test-results-storage.md
+```
+
+---
+
+## Сравнение: Portal+MinIO vs Allure TestOps
+
+| | Portal + MinIO | Allure TestOps |
+|--|----------------|----------------|
+| Цена | VM + MinIO | лицензия |
+| Фильтр device / failed NVMe | свой индекс tests[] | встроенный |
+| Ручные lab-прогоны | хорошо | хорошо |
+| Jira | свой скрипт | встроенный |
 
 ---
 
@@ -213,5 +397,5 @@ device_id=cbu1.1_19/
 
 - Не копить прогоны в один `allure-results/` без очистки
 - Не перезаписывать `report/` без архивации
-- Не подключать TM-плагины до стабильного upload pipeline
-- Не строить БД, пока MinIO + metadata.json достаточно
+- Не подключать Xray/TestOps до стабильного upload pipeline
+- Не строить PostgreSQL, пока MinIO + metadata.json достаточно
